@@ -9,9 +9,10 @@ PYADS_IMPORT_ERROR: Optional[Exception] = None
 class _MockADSConnection:
     """In-memory PLC connection used only when BELLONE_MOCK_PLC=1 on a dev laptop."""
 
-    def __init__(self, ams_net_id: str, port: int) -> None:
+    def __init__(self, ams_net_id: str, port: int, ip_address: Optional[str] = None) -> None:
         self.ams_net_id = ams_net_id
         self.port = port
+        self.ip_address = ip_address
         self._is_open = False
 
     def open(self) -> None:
@@ -36,7 +37,7 @@ class _MockADSConnection:
 class _UnavailableADSConnection:
     """Clear error raised if PLC Connection is used without TwinCAT ADS installed."""
 
-    def __init__(self, ams_net_id: str, port: int) -> None:
+    def __init__(self, ams_net_id: str, port: int, ip_address: Optional[str] = None) -> None:
         raise RuntimeError(
             "Beckhoff TwinCAT ADS ('TcAdsDll.dll') is not installed on this machine "
             f"(original error: {PYADS_IMPORT_ERROR}). Install TwinCAT ADS for live PLC access, "

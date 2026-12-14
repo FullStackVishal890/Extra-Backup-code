@@ -1,11 +1,72 @@
 import os
+import socket
 import time
-from typing import Any
+from typing import Any, Optional
 import gvl
 from plc_ads import PYADS_AVAILABLE, PYADS_IMPORT_ERROR, pyads
 
 plc_in: Any = ''
 plc_out: Any = ''
+
+
+def get_plc_ip(net_id: str) -> Optional[str]:
+    """Return configured PLC IP address for an AMS Net ID (for cloud/VPN ADS routing)."""
+    plc_cfg = gvl.config.get("plc") or {}
+    routes = plc_cfg.get("routes") or {}
+    raw_ip = routes.get(net_id) or plc_cfg.get("default_ip") or ""
+    ip_str = str(raw_ip).strip()
+    return ip_str or None
+
+
+def create_connection(net_id: str, port: Optional[int] = None) -> Any:
+    """Create a pyads Connection using configured cloud/VPN IP routing when available."""
+    target_port = gvl.controller_port if port is None else port
+    plc_ip = get_plc_ip(net_id)
+    if plc_ip:
+        return pyads.Connection(net_id, target_port, ip_address=plc_ip)
+    return pyads.Connection(net_id, target_port)
+
+
+def configure_cloud_ads_routes() -> None:
+    """Register Linux/cloud ADS local Net ID and PLC routes when configured."""
+    if os.environ.get("BELLONE_MOCK_PLC") == "1" or not PYADS_AVAILABLE:
+        return
+
+    plc_cfg = gvl.config.get("plc") or {}
+    sender_net_id = str(plc_cfg.get("sender_ams_net_id") or "").strip()
+    if sender_net_id:
+        try:
+            if hasattr(pyads, "open_port"):
+                pyads.open_port()
+            if hasattr(pyads, "set_local_address"):
+                pyads.set_local_address(sender_net_id)
+                print(f"✅ Configured local ADS Net ID: {sender_net_id}")
+        except Exception as exc:
+            print(f"⚠️ Could not set local ADS Net ID {sender_net_id}: {exc}")
+
+    routes = plc_cfg.get("routes") or {}
+    route_user = str(plc_cfg.get("route_username") or "Administrator")
+    route_pass = str(plc_cfg.get("route_password") or "")
+    if not (sender_net_id and hasattr(pyads, "add_route_to_plc")):
+        return
+
+    hostname = socket.gethostname()
+    for net_id, raw_ip in routes.items():
+        plc_ip = str(raw_ip or "").strip()
+        if not plc_ip:
+            continue
+        try:
+            pyads.add_route_to_plc(
+                sender_net_id,
+                hostname,
+                plc_ip,
+                route_user,
+                route_pass,
+                route_name=f"bellone-{net_id}",
+            )
+            print(f"✅ Added ADS route for {net_id} -> {plc_ip}")
+        except Exception as exc:
+            print(f"⚠️ Failed adding ADS route for {net_id} ({plc_ip}): {exc}")
 
 
 def check_controller_availability():
@@ -34,7 +95,7 @@ def check_controller_availability():
             )
             conn_in = None
             try:
-                conn_in = pyads.Connection(net_id, gvl.controller_port)
+                conn_in = create_connection(net_id, gvl.controller_port)
                 conn_in.open()
                 available = conn_in.read_by_name('GVL.controller_available', pyads.PLCTYPE_BOOL)
                 print(f"Controller {net_id} available: {available}")

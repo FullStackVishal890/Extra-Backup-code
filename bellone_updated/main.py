@@ -105,7 +105,7 @@ def _read_tank_level_safe(primary_conn: Any, fallback_net_id: str, var_name: str
 
     fallback_conn = None
     try:
-        fallback_conn = pyads.Connection(fallback_net_id, gvl.controller_port)
+        fallback_conn = plc.create_connection(fallback_net_id, gvl.controller_port)
         fallback_conn.open()
         return fallback_conn.read_by_name("GVL." + var_name, pyads.PLCTYPE_INT)
     except Exception as e:
@@ -452,9 +452,9 @@ def _process_one_cycle(current_time=None):
         plc_connection_tank_level_overhead = None
         plc_connection_tank_level_underground = None
         try:
-            plc_connection_tank_level_overhead = pyads.Connection('5.140.131.40.1.1', gvl.controller_port)
+            plc_connection_tank_level_overhead = plc.create_connection('5.140.131.40.1.1', gvl.controller_port)
             plc_connection_tank_level_overhead.open()
-            plc_connection_tank_level_underground = pyads.Connection('5.132.94.203.1.1', gvl.controller_port)
+            plc_connection_tank_level_underground = plc.create_connection('5.132.94.203.1.1', gvl.controller_port)
             plc_connection_tank_level_underground.open()
             check_plc_connection = True
             connection_lost_mailsend = False
@@ -483,7 +483,7 @@ def _process_one_cycle(current_time=None):
             for controller in device_type["controllers"]:
                 plcObj = None
                 try:
-                    plcObj = pyads.Connection(controller["controller_net_id"], gvl.controller_port)
+                    plcObj = plc.create_connection(controller["controller_net_id"], gvl.controller_port)
                     plcObj.open()
                 except Exception as conn_err:
                     print(f"❌ Error connecting to controller {controller['controller_name']} ({controller['controller_net_id']}): {conn_err}")
@@ -651,6 +651,7 @@ def data_retrieval_repeater():
 
 if __name__ == "__main__":
     gvl.validate_config()
+    plc.configure_cloud_ads_routes()
     plc.check_controller_availability()
     db.ensure_cloud_tables()
     mqtt.connect()

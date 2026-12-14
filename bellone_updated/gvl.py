@@ -53,6 +53,8 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
     mqtt_cfg = dict(cfg.get("mqtt") or {})
     db_cfg = dict(cfg.get("database") or {})
     local_cfg = dict(cfg.get("local_database") or {})
+    plc_cfg = dict(cfg.get("plc") or {})
+    plc_routes = dict(plc_cfg.get("routes") or {})
 
     env_mqtt = {
         "server_url": os.environ.get("BELLONE_MQTT_SERVER_URL") or os.environ.get("MQTT_SERVER_URL"),
@@ -97,6 +99,30 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
     if os.environ.get("BELLONE_DISABLE_LOCAL_DB") == "1":
         local_cfg["enabled"] = False
 
+    plc_port = os.environ.get("BELLONE_PLC_PORT")
+    if plc_port is not None:
+        plc_cfg["port"] = int(plc_port)
+    sender_net_id = os.environ.get("BELLONE_PLC_SENDER_NET_ID") or os.environ.get("ADS_SENDER_NET_ID")
+    if sender_net_id is not None:
+        plc_cfg["sender_ams_net_id"] = sender_net_id
+    route_user = os.environ.get("BELLONE_PLC_ROUTE_USER")
+    if route_user is not None:
+        plc_cfg["route_username"] = route_user
+    route_pass = os.environ.get("BELLONE_PLC_ROUTE_PASSWORD")
+    if route_pass is not None:
+        plc_cfg["route_password"] = route_pass
+    default_plc_ip = os.environ.get("BELLONE_PLC_DEFAULT_IP")
+    if default_plc_ip is not None:
+        plc_cfg["default_ip"] = default_plc_ip
+    routes_json = os.environ.get("BELLONE_PLC_ROUTES_JSON")
+    if routes_json:
+        parsed_routes = json.loads(routes_json)
+        if not isinstance(parsed_routes, dict):
+            raise ValueError("BELLONE_PLC_ROUTES_JSON must be a JSON object mapping AMS Net IDs to IP addresses.")
+        plc_routes.update({str(k): str(v) for k, v in parsed_routes.items()})
+    if plc_routes:
+        plc_cfg["routes"] = plc_routes
+
     merged = dict(cfg)
     if mqtt_cfg:
         merged["mqtt"] = mqtt_cfg
@@ -104,6 +130,8 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
         merged["database"] = db_cfg
     if local_cfg:
         merged["local_database"] = local_cfg
+    if plc_cfg:
+        merged["plc"] = plc_cfg
     return merged
 
 
@@ -155,6 +183,9 @@ def validate_config() -> None:
 
 
 CONFIG_JSON_PATH, config = _load_config()
+plc_config: dict[str, Any] = dict(config.get("plc") or {})
+if plc_config.get("port") is not None:
+    controller_port = int(plc_config["port"])
 
 # ============================================================
 # MQTT CONFIGURATION

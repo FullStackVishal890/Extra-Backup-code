@@ -14,9 +14,22 @@
     "database": "bellona_db"
   },
   "local_database": {
+    "enabled": false,
     "host": "localhost",
     "user": "root",
     "password": "root",
     "database": "local_bellona_db"
+  },
+  "plc": {
+    "port": 851,
+    "sender_ams_net_id": "",
+    "route_username": "",
+    "route_password": "",
+    "routes": {
+      "5.103.234.244.1.1": "",
+      "5.132.94.203.1.1": "",
+      "5.140.131.40.1.1": "",
+      "5.103.234.128.1.1": ""
+    }
   }
 }

@@ -555,6 +555,63 @@ class TestBelloneUpdated(unittest.TestCase):
         finally:
             mqtt_service._loop_started = old_loop
 
+    def test_cloud_plc_route_config_and_connection(self):
+        import plc_ads
+
+        orig_cfg = copy.deepcopy(gvl.config)
+        try:
+            with patch.dict(
+                os.environ,
+                {
+                    "BELLONE_PLC_PORT": "852",
+                    "BELLONE_PLC_SENDER_NET_ID": "10.0.0.10.1.1",
+                    "BELLONE_PLC_ROUTE_USER": "Admin",
+                    "BELLONE_PLC_ROUTE_PASSWORD": "pw",
+                    "BELLONE_PLC_ROUTES_JSON": '{"5.103.234.244.1.1": "10.20.30.40"}',
+                    "BELLONE_PLC_DEFAULT_IP": "10.20.30.99",
+                },
+            ):
+                overridden = gvl._apply_env_overrides(orig_cfg)
+
+            self.assertEqual(overridden["plc"]["port"], 852)
+            self.assertEqual(overridden["plc"]["sender_ams_net_id"], "10.0.0.10.1.1")
+            self.assertEqual(overridden["plc"]["routes"]["5.103.234.244.1.1"], "10.20.30.40")
+
+            gvl.config = overridden
+            with patch("pyads.Connection") as conn_mock:
+                plc.create_connection("5.103.234.244.1.1", 851)
+                conn_mock.assert_called_with("5.103.234.244.1.1", 851, ip_address="10.20.30.40")
+
+                plc.create_connection("5.132.94.203.1.1", 851)
+                conn_mock.assert_called_with("5.132.94.203.1.1", 851, ip_address="10.20.30.99")
+
+            with patch.object(plc, "PYADS_AVAILABLE", True), patch.object(
+                plc_ads.pyads, "open_port", create=True
+            ) as open_port_mock, patch.object(
+                plc_ads.pyads, "set_local_address", create=True
+            ) as set_local_mock, patch.object(
+                plc_ads.pyads, "add_route_to_plc", create=True
+            ) as add_route_mock:
+                os.environ.pop("BELLONE_MOCK_PLC", None)
+                plc.configure_cloud_ads_routes()
+                open_port_mock.assert_called_once()
+                set_local_mock.assert_called_once_with("10.0.0.10.1.1")
+                add_route_mock.assert_called_once()
+                self.assertEqual(add_route_mock.call_args[0][0], "10.0.0.10.1.1")
+                self.assertEqual(add_route_mock.call_args[0][2], "10.20.30.40")
+        finally:
+            gvl.config = orig_cfg
+
+        # Default config.json disables local_database and defines all 4 PLC Net ID route slots
+        repo_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+        with open(repo_cfg_path, "r", encoding="utf-8") as f:
+            repo_cfg = json.load(f)
+        self.assertFalse(repo_cfg["local_database"]["enabled"])
+        self.assertEqual(
+            set(repo_cfg["plc"]["routes"].keys()),
+            {"5.103.234.244.1.1", "5.132.94.203.1.1", "5.140.131.40.1.1", "5.103.234.128.1.1"},
+        )
+
 
 def tearDownModule():
     try:
