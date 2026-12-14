@@ -178,12 +178,12 @@ class TestBelloneUpdated(unittest.TestCase):
         self.assertEqual(gvl.parameter_list[0]["table"], "bellona_water_pumps")
         self.assertEqual(mqtt_service.ASK_TOPIC, "bellonapumps-ask")
         self.assertEqual(db.cloud_table, "bellona_water_pumps")
-        self.assertEqual(db.local_table, "local_bellona_water_pumps")
         self.assertEqual(db.alerts_table, "bellona_alerts")
         self.assertEqual(db.blu_ticket_table, "bellona_blu_app_ticket_record")
         self.assertEqual(db.cloud_diesel_table, "bellona_DieselPump_storage")
-        self.assertEqual(db.local_diesel_table, "local_bellona_DieselPump_storage")
         self.assertEqual(db.cloud_conn_params["database"], "bellona_db")
+        self.assertFalse(hasattr(db, "local_conn_params"))
+        self.assertFalse(hasattr(db, "get_local_connection"))
 
     def test_batch_cloud_insert_no_auto_column_and_splits_diesel(self):
         cloud_conn = FakeConn()
@@ -221,11 +221,8 @@ class TestBelloneUpdated(unittest.TestCase):
         self.assertIn("INSERT INTO bellona_DieselPump_storage", diesel_sql)
         self.assertEqual(diesel_vals[0], 78.46)
 
-    def test_local_fallback_handles_mqtt_items_and_diesel(self):
-        local_conn = FakeConn()
-        with patch.object(db, "get_cloud_connection", return_value=None), patch.object(
-            db, "get_local_connection", return_value=local_conn
-        ):
+    def test_cloud_only_when_cloud_connection_fails_no_local_fallback(self):
+        with patch.object(db, "get_cloud_connection", return_value=None):
             pump_items = [
                 {
                     "item_id": "flushingPump1",
@@ -243,36 +240,11 @@ class TestBelloneUpdated(unittest.TestCase):
                     "parameters": {"fuelLevel": 42.1},
                 },
             ]
+            # Should not crash when cloud is unreachable and local DB is commented out
             db.insert_pump_records_batch(pump_items)
-
-        self.assertTrue(local_conn.committed)
-        sql_pump, rows = local_conn.cursor_obj.many_executed[0]
-        self.assertIn("INSERT INTO local_bellona_water_pumps", sql_pump)
-        self.assertNotIn("auto", sql_pump)
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0][0], "flushingPump1")
-        self.assertEqual(rows[0][3], True)  # trip_status
-
-        diesel_sql, diesel_vals = local_conn.cursor_obj.executed[0]
-        self.assertIn("INSERT INTO local_bellona_DieselPump_storage", diesel_sql)
-        self.assertEqual(diesel_vals[0], 42.1)
-
-    def test_transfer_and_delete_data_uses_cloud_config(self):
-        rows = [(1, "domesticPump1", "Domestic Pump 1", 1, 0, "2026-12-12 10:00:00", 1, 1)]
-        local_conn = FakeConn(rows=rows)
-        cloud_conn = FakeConn()
-
-        with patch("mysql.connector.connect", return_value=local_conn), patch.object(
-            db, "connect_with_retry", return_value=cloud_conn
-        ) as retry_mock:
-            db.transfer_and_delete_data(
-                db.local_conn_params, db.cloud_conn_params, db.local_table, db.cloud_table
-            )
-
-        retry_mock.assert_called_once_with(**db.cloud_conn_params)
-        self.assertTrue(cloud_conn.committed)
-        self.assertTrue(local_conn.committed)
-        self.assertTrue(any("DELETE FROM local_bellona_water_pumps" in s for s, _ in local_conn.cursor_obj.executed))
+        self.assertFalse(hasattr(db, "insert_pump_batch_to_local"))
+        self.assertFalse(hasattr(db, "transfer_and_delete_data"))
+        self.assertFalse(hasattr(db, "transfer_diesel_data"))
 
     def test_mqtt_connect_orders_auth_and_tls_before_connect(self):
         call_order = []
@@ -361,16 +333,12 @@ class TestBelloneUpdated(unittest.TestCase):
         gvl.parameter_list = copy.deepcopy(orig_params)
         try:
             with patch("pyads.Connection", return_value=fake_plc), patch.object(
-                db, "transfer_and_delete_data"
-            ) as t_pumps, patch.object(db, "transfer_diesel_data") as t_diesel, patch.object(
                 db, "insert_pump_records_batch"
             ) as batch_mock, patch.object(db, "close_connections") as close_mock, patch.object(
                 mqtt_service, "publish"
             ) as mqtt_pub:
                 main._process_one_cycle(datetime(2026, 12, 12, 10, 20, 0))
 
-            t_pumps.assert_called_once()
-            t_diesel.assert_called_once()
             batch_mock.assert_called_once()
             all_pumps_arg, diesel_arg = batch_mock.call_args[0]
             self.assertTrue(all(p["item_id"] != "dieselPumpFuel" for p in all_pumps_arg))
@@ -396,21 +364,6 @@ class TestBelloneUpdated(unittest.TestCase):
             self.assertTrue(ok)
         self.assertIn("INSERT INTO bellona_alerts", cloud_conn.cursor_obj.executed[0][0])
         self.assertIn("INSERT INTO bellona_blu_app_ticket_record", cloud_conn.cursor_obj.executed[1][0])
-
-        # Diesel transfer from local_bellona_DieselPump_storage to bellona_DieselPump_storage
-        local_diesel_conn = FakeConn(rows=[(55.25, "2026-12-12", "10:00:00", "2026-12-12 10:00:00")])
-        cloud_diesel_conn = FakeConn()
-        with patch("mysql.connector.connect", return_value=local_diesel_conn), patch.object(
-            db, "connect_with_retry", return_value=cloud_diesel_conn
-        ):
-            db.transfer_diesel_data()
-        self.assertIn(
-            "INSERT INTO bellona_DieselPump_storage",
-            cloud_diesel_conn.cursor_obj.many_executed[0][0],
-        )
-        self.assertTrue(
-            any("DELETE FROM local_bellona_DieselPump_storage" in s for s, _ in local_diesel_conn.cursor_obj.executed)
-        )
 
         # Tank data_error and communication_error transitions do not raise NameError
         with patch.object(db, "insert_pump_trip_alert", return_value=1), patch.object(
@@ -470,7 +423,7 @@ class TestBelloneUpdated(unittest.TestCase):
                 overridden = gvl._apply_env_overrides(orig_cfg)
                 self.assertEqual(overridden["database"]["host"], "prod-rds.example.com")
                 self.assertEqual(overridden["mqtt"]["server_url"], "mqtt.example.com")
-                self.assertFalse(db._is_local_db_enabled(overridden["local_database"]))
+                self.assertFalse(overridden["local_database"]["enabled"])
         finally:
             gvl.config = orig_cfg
 
@@ -482,7 +435,7 @@ class TestBelloneUpdated(unittest.TestCase):
         self.assertEqual(len(cloud_conn.cursor_obj.executed), 4)
         self.assertTrue(all("CREATE TABLE IF NOT EXISTS" in sql for sql, _ in cloud_conn.cursor_obj.executed))
 
-        # 4. Partial cloud pump failure must not duplicate diesel insert locally
+        # 4. Partial cloud pump failure does not crash when local DB is commented out
         partial_conn = FakeConn()
         partial_conn.cursor_obj.executemany = MagicMock(side_effect=Exception("batch fail"))
 
@@ -492,9 +445,7 @@ class TestBelloneUpdated(unittest.TestCase):
             partial_conn.cursor_obj.executed.append((sql, params))
 
         partial_conn.cursor_obj.execute = fail_pump_succeed_diesel
-        with patch.object(db, "get_cloud_connection", return_value=partial_conn), patch.object(
-            db, "insert_pump_batch_to_local"
-        ) as local_batch_mock:
+        with patch.object(db, "get_cloud_connection", return_value=partial_conn):
             pump_items = [
                 {
                     "item_id": "domesticPump1",
@@ -508,9 +459,9 @@ class TestBelloneUpdated(unittest.TestCase):
                 },
             ]
             db.insert_pump_records_batch(pump_items)
-        # Only failed water pumps are buffered locally; diesel succeeded on cloud
-        local_batch_mock.assert_called_once()
-        self.assertIsNone(local_batch_mock.call_args[0][1])
+        self.assertTrue(
+            any("INSERT INTO bellona_DieselPump_storage" in sql for sql, _ in partial_conn.cursor_obj.executed)
+        )
 
         # 5. data_retrieval_repeater survives transient exceptions in _process_one_cycle
         calls = {"n": 0}
@@ -530,18 +481,13 @@ class TestBelloneUpdated(unittest.TestCase):
         with patch.dict(os.environ, {"BELLONE_SKIP_STARTUP_PLC_CHECK": "1"}):
             plc.check_controller_availability()
 
-        # 7. Graceful shutdown closes DB without network ping and stops MQTT loop cleanly
+        # 7. Graceful shutdown closes cloud DB without network ping and stops MQTT loop cleanly
         cached_cloud = FakeConn()
         cached_cloud.is_connected = MagicMock(side_effect=AssertionError("should not ping on close"))
-        cached_local = FakeConn()
-        cached_local.is_connected = MagicMock(side_effect=AssertionError("should not ping on close"))
         db._cloud_connection = cached_cloud
-        db._local_connection = cached_local
         db.close_connections()
         self.assertTrue(cached_cloud.closed)
-        self.assertTrue(cached_local.closed)
         self.assertIsNone(db._cloud_connection)
-        self.assertIsNone(db._local_connection)
 
         old_loop = mqtt_service._loop_started
         try:

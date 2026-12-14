@@ -607,13 +607,13 @@ def _process_one_cycle(current_time=None):
                     except Exception:
                         pass
 
-        # Centaurus 10-minute batch DB write + local-to-cloud sync
+        # Centaurus 10-minute batch DB write (cloud-only; local DB sync commented out)
         if dt.minute % 10 == 0:
             if not dbWritten:
-                db.transfer_and_delete_data(
-                    db.local_conn_params, db.cloud_conn_params, db.local_table, db.cloud_table
-                )
-                db.transfer_diesel_data()
+                # db.transfer_and_delete_data(
+                #     db.local_conn_params, db.cloud_conn_params, db.local_table, db.cloud_table
+                # )
+                # db.transfer_diesel_data()
 
                 all_pumps: list[dict[str, Any]] = []
                 diesel_pump_data: Optional[dict[str, Any]] = None
