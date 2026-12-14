@@ -99,7 +99,6 @@ def data_retrieval_repeater():
                 email_message += f"<h5>'CLEANER ENVIRONMENT FOR FUTURE GENERATIONS'</h5>"
                 email_message += f"<span class='smallText lighText' style='font-size:.9em;color:grey;'>This is an automated email from the Octopus system. Please do not reply to this email.</span>"
                 email_message += f"</body></html>"
-
                 # subject = "Bellona pump trip alert"
                 email_body = email_message
                 recipients = "gautam@claypot.in"
