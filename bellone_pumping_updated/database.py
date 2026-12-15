@@ -20,6 +20,9 @@ def _sanitize_conn_params(params: dict[str, Any]) -> dict[str, Any]:
     """Return a clean copy of MySQL connection kwargs without meta-keys like 'enabled'."""
     cleaned = {k: v for k, v in params.items() if k != "enabled"}
     cleaned.setdefault("connection_timeout", 10)
+    # Never wait forever on an overloaded DB (socket read/write timeouts, seconds)
+    cleaned.setdefault("read_timeout", 30)
+    cleaned.setdefault("write_timeout", 30)
     return cleaned
 
 
@@ -65,13 +68,49 @@ _cloud_connection: Any = None
 # _local_connection: Any = None
 
 
+_OPTIONAL_TIMEOUT_KEYS = ("read_timeout", "write_timeout")
+_socket_timeouts_supported = True
+
+# After all retries fail, skip new connection attempts for this long (seconds) so an
+# overloaded/unreachable DB cannot block the PLC polling loop on every single DB call.
+# Set to 0 to disable.
+_DB_COOLDOWN_SECONDS = 30
+_db_retry_after = 0.0
+
+
+def _connect_once(kwargs):
+    """Single connect call; drops read/write timeouts if the installed connector rejects them."""
+    global _socket_timeouts_supported
+    params = kwargs
+    if not _socket_timeouts_supported:
+        params = {k: v for k, v in kwargs.items() if k not in _OPTIONAL_TIMEOUT_KEYS}
+    try:
+        return mysql.connector.connect(**params)
+    except AttributeError as exc:
+        # Older connector versions raise AttributeError("Unsupported argument '<name>'")
+        if "Unsupported argument" in str(exc) and any(k in params for k in _OPTIONAL_TIMEOUT_KEYS):
+            _socket_timeouts_supported = False
+            print(f"⚠️ MySQL connector does not support read/write timeouts ({exc}); continuing without them")
+            params = {k: v for k, v in params.items() if k not in _OPTIONAL_TIMEOUT_KEYS}
+            return mysql.connector.connect(**params)
+        raise
+
+
 def connect_with_retry(max_retries=3, wait_time=2, **kwargs):
     """Attempt to connect to MySQL with exponential backoff on transient/1040 errors."""
+    global _db_retry_after
+    remaining = _db_retry_after - time.monotonic()
+    if remaining > 0:
+        raise ConnectionError(
+            f"⏳ Database recently unreachable; skipping connection attempt for another {remaining:.0f}s"
+        )
+
     delay = wait_time
     last_err: Exception | None = None
     for attempt in range(max_retries):
         try:
-            conn = mysql.connector.connect(**kwargs)
+            conn = _connect_once(kwargs)
+            _db_retry_after = 0.0
             return conn
         except Error as err:
             last_err = err
@@ -87,6 +126,7 @@ def connect_with_retry(max_retries=3, wait_time=2, **kwargs):
             time.sleep(delay)
             delay *= 2
 
+    _db_retry_after = time.monotonic() + _DB_COOLDOWN_SECONDS
     raise ConnectionError(
         f"❌ Could not establish database connection after {max_retries} retries: {last_err}"
     )
@@ -335,13 +375,16 @@ def _split_pump_and_diesel(pump_list, diesel_pump_data=None):
 
 def insert_pump_records_batch(pump_list, diesel_pump_data=None):
     """Insert multiple pump records using a single cloud database connection."""
-    water_pumps, diesel_data = _split_pump_and_diesel(pump_list, diesel_pump_data)
-    print(f"Inserting {len(water_pumps)} pump records to database")
+    try:
+        water_pumps, diesel_data = _split_pump_and_diesel(pump_list, diesel_pump_data)
+        print(f"Inserting {len(water_pumps)} pump records to database")
 
-    cloud_success = insert_pump_batch_to_cloud(water_pumps, diesel_data)
-    if not cloud_success:
-        print("⚠️ Cloud insert failed (local database disabled)")
-        # insert_pump_batch_to_local(water_pumps, diesel_data)
+        cloud_success = insert_pump_batch_to_cloud(water_pumps, diesel_data)
+        if not cloud_success:
+            print("⚠️ Cloud insert failed (local database disabled)")
+            # insert_pump_batch_to_local(water_pumps, diesel_data)
+    except Exception as e:
+        print(f"❌ Unexpected error in pump records batch insert (continuing): {e}")
 
 
 def insert_pump_batch_to_cloud(pump_list, diesel_pump_data=None):
@@ -499,13 +542,16 @@ def insert_pump_batch_to_cloud(pump_list, diesel_pump_data=None):
 
 def insert_record(data):
     """Insert a single pump or diesel fuel record using the batch pipeline."""
-    print("data=-=-=-==-=", data)
-    if _is_diesel_fuel_item(data):
-        fuel_level = _extract_diesel_fuel(data)
-        if fuel_level is not None:
-            insert_diesel_fuel_level(fuel_level)
-        return
-    insert_pump_records_batch([data])
+    try:
+        print("data=-=-=-==-=", data)
+        if _is_diesel_fuel_item(data):
+            fuel_level = _extract_diesel_fuel(data)
+            if fuel_level is not None:
+                insert_diesel_fuel_level(fuel_level)
+            return
+        insert_pump_records_batch([data])
+    except Exception as e:
+        print(f"❌ Unexpected error in insert_record (continuing): {e}")
 
 
 # def local_insert_record(data):

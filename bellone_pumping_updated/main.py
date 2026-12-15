@@ -95,6 +95,15 @@ def _send_telegram_safe(message, image_path='pump.jpg', chat_id=BELLONE_TELEGRAM
         print(f"❌ Failed to send telegram message: {e}")
 
 
+def _safe_db_call(func, *args, **kwargs):
+    """Run a database function; log and return None on any error so the monitor loop never stops."""
+    try:
+        return func(*args, **kwargs)
+    except Exception as e:
+        print(f"❌ Database call {getattr(func, '__name__', 'db_call')} failed (continuing): {e}")
+        return None
+
+
 def _read_tank_level_safe(primary_conn: Any, fallback_net_id: str, var_name: str) -> Any:
     """Read a tank percentage variable from primary PLC connection, with fallback Net ID."""
     if primary_conn is not None:
@@ -292,7 +301,7 @@ def _handle_tank_error_param(item, param, x, error_kind, formatted_time, formatt
     tank = tank_name_map.get(param["PLCVariableName"], item["name"])
 
     if x:
-        db.insert_pump_trip_alert(f"{item['name']} communication lost", 1)
+        _safe_db_call(db.insert_pump_trip_alert, f"{item['name']} communication lost", 1)
         mqtt.publish(BELLONE_ALERT_MQTT_TOPIC, "new-alert-notification")
 
         if error_kind == "data_error":
@@ -351,14 +360,16 @@ def _handle_trip_status(item, param, x, formatted_time, formatted_hr_min):
                 print("Error calling Blu App:", e)
                 ticket_id = "N/A"
 
-            db.insert_pump_trip_alert(
-                f"{item['name']} has tripped. Blu App ticket raised. Ticket ID: {ticket_id}", 1
+            _safe_db_call(
+                db.insert_pump_trip_alert,
+                f"{item['name']} has tripped. Blu App ticket raised. Ticket ID: {ticket_id}",
+                1,
             )
             r_status_body += f" has tripped @ {formatted_hr_min} with Ticket ID: {ticket_id}"
         else:
             subject = "Bellona pump trip reverted"
             r_status_body += f" which had tripped before has been reverted to normal status @ {formatted_hr_min} "
-            db.insert_pump_trip_alert(f"{item['name']} trip status has been reset", 3)
+            _safe_db_call(db.insert_pump_trip_alert, f"{item['name']} trip status has been reset", 3)
 
         mqtt.publish(BELLONE_ALERT_MQTT_TOPIC, "new-alert-notification")
         dynamic_content = f"{item['name']} {r_status_body} on {formatted_time}"
@@ -571,11 +582,11 @@ def _process_one_cycle(current_time=None):
                             _update_mqtt_cache(mqtt_item_data)
 
                         if hasPumpTripStatusChanged:
-                            db.insert_record(item_table_data)
+                            _safe_db_call(db.insert_record, item_table_data)
                             print("trip status changed ==>", item_table_data)
 
                         if hasPumpActualRunStatusChanged:
-                            db.insert_record(item_table_data)
+                            _safe_db_call(db.insert_record, item_table_data)
                             actual_status = item_table_data.get("actual_status")
                             if actual_status:
                                 pump_name = item_table_data["name"]
@@ -586,11 +597,13 @@ def _process_one_cycle(current_time=None):
                                     "Booster Pump 2",
                                     "Diesel Pump",
                                 ):
-                                    db.insert_pump_trip_alert(f"{pump_name} has started", 1)
+                                    _safe_db_call(db.insert_pump_trip_alert, f"{pump_name} has started", 1)
                                 else:
-                                    db.insert_pump_trip_alert(f"{pump_name} has started", 3)
+                                    _safe_db_call(db.insert_pump_trip_alert, f"{pump_name} has started", 3)
                             else:
-                                db.insert_pump_trip_alert(f"{item_table_data['name']} switched OFF", 3)
+                                _safe_db_call(
+                                    db.insert_pump_trip_alert, f"{item_table_data['name']} switched OFF", 3
+                                )
                             mqtt.publish(BELLONE_ALERT_MQTT_TOPIC, "new-alert-notification")
 
                 finally:
@@ -624,10 +637,10 @@ def _process_one_cycle(current_time=None):
                         all_pumps.append(pump)
 
                 if all_pumps or diesel_pump_data is not None:
-                    db.insert_pump_records_batch(all_pumps, diesel_pump_data)
+                    _safe_db_call(db.insert_pump_records_batch, all_pumps, diesel_pump_data)
 
                 dbWritten = True
-                db.close_connections()
+                _safe_db_call(db.close_connections)
         else:
             dbWritten = False
 
