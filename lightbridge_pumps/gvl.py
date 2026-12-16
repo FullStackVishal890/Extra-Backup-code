@@ -1,7 +1,8 @@
 import json
-import pyads
-import json
 import os
+from plc_ads import PYADS_AVAILABLE, pyads
+
+LOCAL_DEV_DRY_RUN = False
 
 
 client_id = 15
@@ -29,20 +30,117 @@ PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 # Parent directory where config.json is located
 PARENT_DIR = os.path.dirname(PROJECT_DIR)
 
-# External config.json path
-CONFIG_JSON_PATH = os.path.join(PARENT_DIR, "config.json")
+def _resolve_config_path():
+    """Resolve config.json path from env override, parent dir, project dir, or cwd."""
+    env_path = os.environ.get("LIGHTBRIDGE_CONFIG_PATH")
+    if env_path:
+        if os.path.isfile(env_path):
+            return env_path
+        raise FileNotFoundError(f"LIGHTBRIDGE_CONFIG_PATH points to a missing file: '{env_path}'.")
+
+    for candidate in (
+        os.path.join(PARENT_DIR, "config.json"),
+        os.path.join(PROJECT_DIR, "config.json"),
+        os.path.join(os.getcwd(), "config.json"),
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+
+    return None
 
 
-# Load configuration
-with open(CONFIG_JSON_PATH, "r") as file:
-    config = json.load(file)
+def _load_config():
+    global LOCAL_DEV_DRY_RUN
+    cfg_path = _resolve_config_path()
+    if cfg_path is not None:
+        LOCAL_DEV_DRY_RUN = False
+        with open(cfg_path, "r", encoding="utf-8") as file:
+            loaded = json.load(file)
+        local_cfg = os.path.join(PROJECT_DIR, "config.json")
+        if (
+            not os.environ.get("LIGHTBRIDGE_CONFIG_PATH")
+            and os.path.abspath(cfg_path) != os.path.abspath(local_cfg)
+            and os.path.isfile(local_cfg)
+        ):
+            with open(local_cfg, "r", encoding="utf-8") as local_file:
+                local_data = json.load(local_file)
+            if isinstance(loaded, dict) and isinstance(local_data, dict):
+                for key, value in local_data.items():
+                    if key not in loaded or loaded[key] is None:
+                        loaded[key] = value
+        return cfg_path, loaded
+
+    if (
+        os.environ.get("LIGHTBRIDGE_MOCK_PLC") == "1"
+        and os.environ.get("LIGHTBRIDGE_MOCK_MQTT") == "1"
+    ) or not PYADS_AVAILABLE:
+        LOCAL_DEV_DRY_RUN = True
+        pyads._mock_enabled = True
+        print("⚠️ No config.json or TwinCAT ADS DLL found; running in LOCAL DEV DRY-RUN mode.")
+        return None, {"mqtt": {}, "database": {}}
+
+    LOCAL_DEV_DRY_RUN = False
+    parent_cfg = os.path.join(PARENT_DIR, "config.json")
+    local_cfg = os.path.join(PROJECT_DIR, "config.json")
+    raise FileNotFoundError(
+        f"config.json not found. Checked '{parent_cfg}' and '{local_cfg}'. "
+        "On the edge/cloud machine place config.json in the parent folder (C:\\claypot\\edge\\config.json), "
+        "or for local dry-run set LIGHTBRIDGE_MOCK_PLC=1 and LIGHTBRIDGE_MOCK_MQTT=1."
+    )
+
+
+CONFIG_JSON_PATH, config = _load_config()
+
+
+def validate_config():
+    """Fail fast on startup if config still contains template placeholder values."""
+    if LOCAL_DEV_DRY_RUN or (
+        os.environ.get("LIGHTBRIDGE_MOCK_PLC") == "1"
+        and os.environ.get("LIGHTBRIDGE_MOCK_MQTT") == "1"
+    ):
+        return
+
+    placeholders = {
+        "your-mqtt-broker-host",
+        "your-mqtt-username",
+        "your-mqtt-password",
+        "your-rds-host",
+        "your-db-user",
+        "your-db-password",
+    }
+    bad_fields = []
+    required_fields = {
+        "mqtt": ("server_url",),
+        "database": ("host", "user", "database"),
+    }
+    for section, required_keys in required_fields.items():
+        section_cfg = config.get(section)
+        if section == "database" and section_cfg is None:
+            print("⚠️ 'database' section not configured in config.json; cloud DB writes will be skipped.")
+            continue
+        if not isinstance(section_cfg, dict):
+            bad_fields.append(section)
+            continue
+        for req_key in required_keys:
+            val = section_cfg.get(req_key)
+            if not isinstance(val, str) or not val.strip():
+                bad_fields.append(f"{section}.{req_key}")
+        for key, value in section_cfg.items():
+            if isinstance(value, str) and value.strip() in placeholders:
+                bad_fields.append(f"{section}.{key}")
+    if bad_fields:
+        raise ValueError(
+            "config.json has missing or placeholder values for: "
+            + ", ".join(bad_fields)
+            + ". Replace them with real credentials (from C:\\claypot\\edge\\config.json) before starting."
+        )
 
 
 # ============================================================
 # MQTT CONFIGURATION
 # ============================================================
 
-mqtt_broker_details = config["mqtt"]
+mqtt_broker_details = config.get("mqtt") or {}
 
 print("✅ MQTT configuration loaded successfully")
 
