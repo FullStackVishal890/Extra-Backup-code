@@ -31,16 +31,25 @@ def _create_mqtt_client():
     return mqtt.Client()
 
 
+def _get_mqtt_topics():
+    mqtt_cfg = (gvl.config.get("mqtt") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+    return mqtt_cfg.get("topics") or {}
+
+
 def handle_message(topic, payload):
-    if topic == "lightbridgepumps-ask":
+    topics = _get_mqtt_topics()
+    ask_topic = topics.get("ask", "lightbridgepumps-ask")
+    ask_payload = topics.get("ask_payload", "send-data")
+    if topic == ask_topic:
         print("request for data from client....")
-        if payload == "send-data":
+        if payload == ask_payload:
             gvl.sendMqttData = True
 
 
 def on_connect(client, userdata, flags, rc):
     print("rc: " + str(rc))
-    client.subscribe("lightbridgepumps-ask")
+    ask_topic = _get_mqtt_topics().get("ask", "lightbridgepumps-ask")
+    client.subscribe(ask_topic)
 
 
 def on_disconnect(client, userdata, rc):
@@ -85,8 +94,8 @@ def connect():
         try:
             broker = gvl.mqtt_broker_details
             host = _normalize_broker_host(broker["server_url"])
-            user = broker.get("user")
-            password = broker.get("pass")
+            user = gvl.resolve_config_secret(broker, "user", "user_env", "MQTT_USER")
+            password = gvl.resolve_config_secret(broker, "pass", "password_env", "MQTT_PASSWORD")
             port = int(broker.get("port", 8883))
 
             if user:
@@ -99,7 +108,9 @@ def connect():
                 _tls_configured = True
 
             if hasattr(mqttc, "reconnect_delay_set"):
-                mqttc.reconnect_delay_set(min_delay=1, max_delay=60)
+                min_delay = int(broker.get("reconnect_min_delay_seconds", 1))
+                max_delay = int(broker.get("reconnect_max_delay_seconds", 60))
+                mqttc.reconnect_delay_set(min_delay=min_delay, max_delay=max_delay)
 
             mqttc.connect(host, port)
             if not _loop_started:
@@ -108,12 +119,14 @@ def connect():
             is_mqtt_connected = True
         except Exception as exc:
             print(f"...unable to connect to MQTT: {exc}")
-            time.sleep(10)
+            retry_delay = int(gvl.mqtt_broker_details.get("retry_delay_seconds", 10))
+            time.sleep(retry_delay)
             is_mqtt_connected = False
 
 
 def subscribe(topic):
-    mqttc.subscribe(topic, 0)
+    qos = int((gvl.config.get("mqtt") or {}).get("qos", 0))
+    mqttc.subscribe(topic, qos)
 
 
 def publish(topic, message):

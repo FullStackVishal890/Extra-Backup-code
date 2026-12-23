@@ -2,9 +2,20 @@ import requests
 import time
 import gvl
 
-TEMPERATURE_RECIEPT_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data"
-ZONE_DATA_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data"
-PARAM_DATA_SEND_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data"
+_ws_cfg = (gvl.config.get("web_service") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+TEMPERATURE_RECIEPT_URL = _ws_cfg.get(
+    "temperature_receipt_url",
+    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data",
+)
+ZONE_DATA_URL = _ws_cfg.get(
+    "zone_data_url",
+    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data",
+)
+PARAM_DATA_SEND_URL = _ws_cfg.get(
+    "param_data_send_url",
+    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data",
+)
+_WS_TIMEOUT = int(_ws_cfg.get("timeout_seconds", 15))
 
 
 def get_zone_data():
@@ -16,7 +27,7 @@ def get_zone_data():
     print('')
     data_json = {"client_id" : gvl.client_id,"location_id" : gvl.location_id,"zone_id" : gvl.zone_id}
     # sending post request 
-    r = requests.post(url=ZONE_DATA_URL, json=data_json, verify=False, timeout=15)
+    r = requests.post(url=ZONE_DATA_URL, json=data_json, verify=False, timeout=_WS_TIMEOUT)
     data = r.json()
 
     print("...reply recieved from AWS server")
@@ -89,7 +100,7 @@ def sendMail(subject, body, recipients):
         "recipients": recipients
     }
     try:
-        response = requests.post(gvl.email_details["url"], json=data, timeout=15)
+        response = requests.post(gvl.email_details["url"], json=data, timeout=_WS_TIMEOUT)
         response.raise_for_status()  # Raise an error for bad HTTP status
         print("Email sent successfully.")
         return True

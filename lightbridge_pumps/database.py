@@ -6,9 +6,27 @@ import mysql.connector
 from mysql.connector import Error
 
 
+_NON_MYSQL_KEYS = {
+    "enabled",
+    "type",
+    "tables",
+    "max_retries",
+    "retry_wait_seconds",
+    "user_env",
+    "password_env",
+}
+
+
 def _sanitize_conn_params(params):
-    """Return a copy of MySQL connection kwargs with a safe connection timeout."""
-    cleaned = {k: v for k, v in dict(params).items() if k != "enabled"}
+    """Return a copy of MySQL connection kwargs with resolved env credentials and safe timeout."""
+    raw = dict(params)
+    cleaned = {k: v for k, v in raw.items() if k not in _NON_MYSQL_KEYS}
+    resolved_user = gvl.resolve_config_secret(raw, "user", "user_env", "DB_USER")
+    if resolved_user is not None:
+        cleaned["user"] = resolved_user
+    resolved_password = gvl.resolve_config_secret(raw, "password", "password_env", "DB_PASSWORD")
+    if resolved_password is not None:
+        cleaned["password"] = resolved_password
     if "port" in cleaned and cleaned["port"] is not None:
         cleaned["port"] = int(cleaned["port"])
     cleaned.setdefault("connection_timeout", 10)
@@ -16,25 +34,20 @@ def _sanitize_conn_params(params):
 
 
 db_config = gvl.config
+_db_section = db_config.get("database") or {}
+_db_tables = _db_section.get("tables") or {}
 
 # Cloud database connection parameters
-cloud_conn_params = _sanitize_conn_params(db_config.get("database") or {})
-
-# Local DB disabled for cloud deployment (no local MySQL on cloud/edge)
-# local_conn_params = _sanitize_conn_params(
-#     db_config.get("local_database")
-#     or {
-#         "host": "localhost",
-#         "user": "root",
-#         "password": "root",
-#         "database": "lightbridge_db",
-#     }
-# )
+cloud_conn_params = _sanitize_conn_params(_db_section)
 
 # Table names
-# local_table = "local_lightbridge_water_pumps"
-cloud_table = "lightbridge_water_pumps"
-alerts_table = "lightbridge_alerts"
+cloud_table = _db_tables.get("pumps", "lightbridge_water_pumps")
+alerts_table = _db_tables.get("alerts", "lightbridge_alerts")
+electric_meters_table = _db_tables.get("electric_meters", "quantum_electric_meters")
+air_quality_table = _db_tables.get("air_quality", "quantum_air_quality")
+
+_DEFAULT_MAX_RETRIES = int(_db_section.get("max_retries", 3))
+_DEFAULT_RETRY_WAIT = float(_db_section.get("retry_wait_seconds", 1))
 
 _cloud_connection = None
 # _local_connection = None
@@ -87,8 +100,12 @@ def _is_connection_alive(conn):
         return False
 
 
-def connect_with_retry(max_retries=3, wait_time=1, **kwargs):
+def connect_with_retry(max_retries=None, wait_time=None, **kwargs):
     """Attempt to connect to MySQL with short exponential backoff on transient errors."""
+    if max_retries is None:
+        max_retries = _DEFAULT_MAX_RETRIES
+    if wait_time is None:
+        wait_time = _DEFAULT_RETRY_WAIT
     delay = wait_time
     last_err = None
     clean_kwargs = _sanitize_conn_params(kwargs)
@@ -391,7 +408,7 @@ def get_previous_em_records():
 
         readings = []
         for meter_id in ("em5", "em6", "em8"):
-            sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id=%s and kwh>0 ORDER BY id desc LIMIT 1"
+            sql = f"SELECT kwh FROM {electric_meters_table} WHERE meter_id=%s and kwh>0 ORDER BY id desc LIMIT 1"
             mycursor.execute(sql, (meter_id,))
             rows = mycursor.fetchall()
             readings.append(rows[0][0] if rows else 0)
@@ -413,7 +430,7 @@ def insert_air_quality_record(data):
         mycursor = mydb.cursor()
 
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        sql = "INSERT INTO quantum_air_quality(loc,dt,temp,rh,co2,pm25,pm10,tvoc)"
+        sql = f"INSERT INTO {air_quality_table}(loc,dt,temp,rh,co2,pm25,pm10,tvoc)"
         sql = sql + " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)"
         val = (data["id"], timestamp, data["temp"], data["rh"], data["co2"], data["pm25"], data["pm10"], data["tvoc"])
         mycursor.execute(sql, val)

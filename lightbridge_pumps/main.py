@@ -32,20 +32,38 @@ except Exception as e:
     telegram_send_message = None
 
 
-LIGHTBRIDGE_TELEGRAM_CHAT_ID = "-1002367114961"
-LIGHTBRIDGE_ALERT_TOPIC = "lightbridge_alerts"
-LIGHTBRIDGE_TRIP_RECIPIENTS = (
-    "octopus.qa.lightbridge@gmail.com,"
-    "lightbridge.fms@houseofhiranandani.co.in,"
-    "lightbridge.pm@houseofhiranandani.co.in"
+_app_cfg = (gvl.config.get("application") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+_mqtt_topics = ((gvl.config.get("mqtt") or {}).get("topics") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+_notif_cfg = (gvl.config.get("notifications") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+_tg_cfg = _notif_cfg.get("telegram") or (gvl.config.get("telegram") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+_email_cfg = _notif_cfg.get("email") or {}
+
+LIGHTBRIDGE_TELEGRAM_CHAT_ID = str(_tg_cfg.get("chat_id") or "-1002367114961")
+LIGHTBRIDGE_TELEGRAM_IMAGE_PATH = _tg_cfg.get("image_path") or "pump.jpg"
+LIGHTBRIDGE_ALERT_TOPIC = _mqtt_topics.get("alerts") or "lightbridge_alerts"
+_raw_recipients = _email_cfg.get("recipients")
+if isinstance(_raw_recipients, list):
+    LIGHTBRIDGE_TRIP_RECIPIENTS = ",".join(_raw_recipients)
+elif isinstance(_raw_recipients, str) and _raw_recipients.strip():
+    LIGHTBRIDGE_TRIP_RECIPIENTS = _raw_recipients
+else:
+    LIGHTBRIDGE_TRIP_RECIPIENTS = (
+        "octopus.qa.lightbridge@gmail.com,"
+        "lightbridge.fms@houseofhiranandani.co.in,"
+        "lightbridge.pm@houseofhiranandani.co.in"
+    )
+FIRE_PUMP_NAMES = set(
+    _app_cfg.get("fire_pump_names")
+    or (
+        "Hydrant Main Pump",
+        "Sprinkler Main Pump",
+        "Booster Pump 1",
+        "Booster Pump 2",
+        "Diesel Pump",
+    )
 )
-FIRE_PUMP_NAMES = {
-    "Hydrant Main Pump",
-    "Sprinkler Main Pump",
-    "Booster Pump 1",
-    "Booster Pump 2",
-    "Diesel Pump",
-}
+POLL_INTERVAL_SECONDS = float(_app_cfg.get("poll_interval_seconds", 1))
+HOURLY_BATCH_MINUTE = int(_app_cfg.get("hourly_batch_minute", 0))
 
 web_send_counter = 300
 web_send_threshold = 300
@@ -72,7 +90,7 @@ def _build_trip_email_html(dynamic_content):
     )
 
 
-def _send_telegram_safe(message, image_path="pump.jpg", chat_id=LIGHTBRIDGE_TELEGRAM_CHAT_ID):
+def _send_telegram_safe(message, image_path=LIGHTBRIDGE_TELEGRAM_IMAGE_PATH, chat_id=LIGHTBRIDGE_TELEGRAM_CHAT_ID):
     """Send Telegram notification without allowing transport/file errors to break polling."""
     if telegram_send_message is None:
         return
@@ -241,7 +259,7 @@ def _process_one_cycle(current_time=None):
                     with suppress(Exception):
                         plc_obj.close()
 
-        if dt.minute == 0:
+        if dt.minute == HOURLY_BATCH_MINUTE:
             if not dbWritten:
                 # Local DB disabled for cloud deployment
                 # db.transfer_and_delete_data(
@@ -274,7 +292,7 @@ def data_retrieval_repeater():
         except Exception as exc:
             print(f"❌ Unhandled error in polling cycle (continuing): {exc}")
             traceback.print_exc()
-        time.sleep(1)
+        time.sleep(POLL_INTERVAL_SECONDS)
 
 
 if __name__ == "__main__":

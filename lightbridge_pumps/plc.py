@@ -23,9 +23,12 @@ def check_controller_availability():
         )
     if gvl.LOCAL_DEV_DRY_RUN or os.environ.get("LIGHTBRIDGE_MOCK_PLC") == "1":
         print("⚠️ PLC check running in MOCK/DRY-RUN mode (no live TwinCAT ADS connection).")
+    plc_cfg = (gvl.config.get("plc") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
+    availability_var = plc_cfg.get("availability_var", "GVL.controller_available")
     is_controller_available = False
     router_failures = 0
-    max_router_retries = 3
+    max_router_retries = int(plc_cfg.get("max_router_retries", 3))
+    retry_delay = int(plc_cfg.get("retry_delay_seconds", 10))
     while not is_controller_available:
         print(
             f"Trying to connect to lightbridge Pumps controller on "
@@ -38,7 +41,7 @@ def check_controller_availability():
                 try:
                     conn = pyads.Connection(controller["controller_net_id"], gvl.controller_port)
                     conn.open()
-                    available = bool(conn.read_by_name("GVL.controller_available", pyads.PLCTYPE_BOOL))
+                    available = bool(conn.read_by_name(availability_var, pyads.PLCTYPE_BOOL))
                     print(f"{controller['controller_net_id']} available={available}")
                     if not available:
                         all_available = False
@@ -50,8 +53,8 @@ def check_controller_availability():
             router_failures = 0
             is_controller_available = all_available
             if not is_controller_available:
-                print("...controller reported unavailable, retrying in 10s")
-                time.sleep(10)
+                print(f"...controller reported unavailable, retrying in {retry_delay}s")
+                time.sleep(retry_delay)
         except Exception as exc:
             print(f"...unable to connect to controller: {exc}")
             if "AMS router" in str(exc):
@@ -67,7 +70,7 @@ def check_controller_availability():
                     f"(retrying {router_failures}/{max_router_retries})..."
                 )
             is_controller_available = False
-            time.sleep(10)
+            time.sleep(retry_delay)
 
 
 def setLightingAuto(x):
