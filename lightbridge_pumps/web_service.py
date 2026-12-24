@@ -2,20 +2,11 @@ import requests
 import time
 import gvl
 
-_ws_cfg = (gvl.config.get("web_service") or {}) if isinstance(getattr(gvl, "config", None), dict) else {}
-TEMPERATURE_RECIEPT_URL = _ws_cfg.get(
-    "temperature_receipt_url",
-    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data",
-)
-ZONE_DATA_URL = _ws_cfg.get(
-    "zone_data_url",
-    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data",
-)
-PARAM_DATA_SEND_URL = _ws_cfg.get(
-    "param_data_send_url",
-    "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data",
-)
-_WS_TIMEOUT = int(_ws_cfg.get("timeout_seconds", 15))
+TEMPERATURE_RECIEPT_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data"
+ZONE_DATA_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data"
+PARAM_DATA_SEND_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data"
+
+
 
 
 def get_zone_data():
@@ -27,7 +18,7 @@ def get_zone_data():
     print('')
     data_json = {"client_id" : gvl.client_id,"location_id" : gvl.location_id,"zone_id" : gvl.zone_id}
     # sending post request 
-    r = requests.post(url=ZONE_DATA_URL, json=data_json, verify=False, timeout=_WS_TIMEOUT)
+    r = requests.post(url = ZONE_DATA_URL, json = data_json,verify=False)
     data = r.json()
 
     print("...reply recieved from AWS server")
@@ -71,7 +62,7 @@ def get_zone_data():
 def send_param_data(param_id,param_value):
     print(f'sending data to aws...({param_id},{param_value})')
     data_json = {"param_id" : param_id, "param_value" : param_value}
-    r = requests.post(url=PARAM_DATA_SEND_URL, json=data_json, headers={'Connection': 'close'}, timeout=10)
+    r = requests.post(url = PARAM_DATA_SEND_URL, json = data_json,headers={'Connection':'close'})
 
 def send_device_type_data(json):
     print(f'sending data for all devices of a paticular device type to aws...')
@@ -100,13 +91,11 @@ def sendMail(subject, body, recipients):
         "recipients": recipients
     }
     try:
-        response = requests.post(gvl.email_details["url"], json=data, timeout=_WS_TIMEOUT)
+        response = requests.post(gvl.email_details["url"], json=data)
         response.raise_for_status()  # Raise an error for bad HTTP status
         print("Email sent successfully.")
-        return True
-    except Exception as e:
+    except requests.RequestException as e:
         print(f"Error while sending email: {e}")
-        return False
 ##################################################
 # def sendMail(subject, body, recipients):
 #     data = {
