@@ -2,16 +2,13 @@ import mysql.connector
 from datetime import datetime
 import gvl
 import database as local_db
+from config_loader import get_config, get_mysql_conn_params
 
 
 def sync_records():
     try:
-      aws_db = mysql.connector.connect(
-        host="claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
-        user="claypot_db_user",
-        password="Claypot#2202$",
-        database="claypot_db"
-      )
+      aws_cfg = get_config()["aws_sync_database"]
+      aws_db = mysql.connector.connect(**get_mysql_conn_params("aws_sync_database"))
 
       mycursor = aws_db.cursor()
 
@@ -39,7 +36,7 @@ def sync_records():
         # device_id = 100
 
         # INSERTING RECORD INTO MYSQL DATABASE
-        sql = "INSERT INTO server_monitoring (client_id,zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm)"
+        sql = f"INSERT INTO {aws_cfg['table']} (client_id,zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm)"
         sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
         val = (gvl.client_id,gvl.zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm)
         mycursor.execute(sql, val)

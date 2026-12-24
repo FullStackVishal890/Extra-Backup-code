@@ -1,69 +1,54 @@
-import json
 import pyads
-import json
-import os
+import config_loader
 
+config = config_loader.load_config()
 
-client_id = 15
-location_id=7
-zone_id=11
-zone_name=''
+_app_cfg = config.get("application", {})
+_plc_cfg = config.get("plc", {})
+_mqtt_cfg = config.get("mqtt", {})
+_db_cloud_cfg = config.get("database", {}).get("cloud", {})
+_email_cfg = config.get("notifications", {}).get("email", {})
+_aws_api_cfg = config.get("aws", {}).get("api", {})
 
-#controller_net_id="5.103.235.210.1.1"
-controller_port = 851 # use 801 for tc2, use 851 for tc3
-plc_val_prefix = '.' # use . for tc2, use .GVL for tc3
+client_id = _app_cfg.get("client_id", 15)
+location_id = _app_cfg.get("location_id", 7)
+zone_id = _app_cfg.get("zone_id", 11)
+zone_name = _app_cfg.get("zone_name", "")
 
-# mqtt_broker_details = {
-#     'server_url' : 'mqtt://fortuitous-optician.cloudmqtt.com',
-#     'user' : 'geopcxoy',
-#     'pass' : 'osn07Rx4Eu-C',
-#     'port' : 1883,
-#     'ssl_port' : 8883,
-#     'websockets_port' : 443
-# }
+# use 801 for tc2, use 851 for tc3
+controller_port = int(_plc_cfg.get("controller_port", 851))
+plc_val_prefix = _plc_cfg.get("variable_prefix", "GVL.")
 
 sendMqttData = False
-# Current project directory
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Parent directory where config.json is located
-PARENT_DIR = os.path.dirname(PROJECT_DIR)
-
-# External config.json path
-CONFIG_JSON_PATH = os.path.join(PARENT_DIR, "config.json")
-
-
-# Load configuration
-with open(CONFIG_JSON_PATH, "r") as file:
-    config = json.load(file)
-
 
 # ============================================================
 # MQTT CONFIGURATION
 # ============================================================
 
-mqtt_broker_details = config["mqtt"]
-
-print("✅ MQTT configuration loaded successfully")
+mqtt_broker_details = _mqtt_cfg
 
 email_details = {
-    'url' : 'https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/device_update_status',
-    'username' : 'quantum_email_alerts_username',
-    'password' : 'pwd_email_alerts_user'
+    'url': _aws_api_cfg.get('email_alert_url', ''),
+    'username': _email_cfg.get('username', ''),
+    'password': _email_cfg.get('password', ''),
 }
+
+_controllers_cfg = _plc_cfg.get("controllers", {})
+_domestic_ctrl_cfg = _controllers_cfg.get("domestic-flushing-cx", {})
+_fire_ctrl_cfg = _controllers_cfg.get("fire-pumps-cx", {})
 
 parameter_list = [
     {
         "device_type" : "pumps",
-        "mqtt_topic" : "lightbridgepumps",
-        "table" : "lightbridge_water_pumps",
+        "mqtt_topic" : _mqtt_cfg.get("topics", {}).get("data", "lightbridgepumps"),
+        "table" : _db_cloud_cfg.get("tables", {}).get("pumps", "lightbridge_water_pumps"),
         "frequency" : 3600,
         "counter" : 0,
         "controllers" : [
             {
                 "controller_name": "domestic-flushing-cx",
-                "controller_net_id": '192.168.20.60.1.1',
-                "dbWrite" : True,
+                "controller_net_id": _domestic_ctrl_cfg.get("net_id", "192.168.20.60.1.1"),
+                "dbWrite" : _domestic_ctrl_cfg.get("db_write", True),
                 "controllerObj": None,
                 "items" : [
                             
@@ -254,8 +239,8 @@ parameter_list = [
             },#end 1st controller
             {
                 "controller_name": "fire-pumps-cx",
-                "controller_net_id": '192.168.20.56.1.1',
-                "dbWrite" : True,
+                "controller_net_id": _fire_ctrl_cfg.get("net_id", "192.168.20.56.1.1"),
+                "dbWrite" : _fire_ctrl_cfg.get("db_write", True),
                 "controllerObj": None,
                 "items" : [
                     {

@@ -1,0 +1,129 @@
+{
+  "application": {
+    "name": "lightbridge_pumps",
+    "environment": "production",
+    "client_id": 15,
+    "location_id": 7,
+    "zone_id": 11,
+    "zone_name": "",
+    "critical_alert_pumps": [
+      "Hydrant Main Pump",
+      "Sprinkler Main Pump",
+      "Booster Pump 1",
+      "Booster Pump 2",
+      "Diesel Pump"
+    ]
+  },
+  "plc": {
+    "controller_port": 851,
+    "variable_prefix": "GVL.",
+    "availability_variable": "GVL.controller_available",
+    "polling_interval_seconds": 1,
+    "reconnect_delay_seconds": 10,
+    "controllers": {
+      "domestic-flushing-cx": {
+        "net_id": "192.168.20.60.1.1",
+        "db_write": true
+      },
+      "fire-pumps-cx": {
+        "net_id": "192.168.20.56.1.1",
+        "db_write": true
+      }
+    }
+  },
+  "mqtt": {
+    "server_url": "${MQTT_SERVER_URL}",
+    "port": 8883,
+    "user": "${MQTT_USER}",
+    "pass": "${MQTT_PASSWORD}",
+    "tls_enabled": true,
+    "tls_version": "TLSv1.2",
+    "qos": 0,
+    "reconnect_delay_seconds": 10,
+    "topics": {
+      "data": "lightbridgepumps",
+      "alerts": "lightbridge_alerts",
+      "alert_payload": "new-alert-notification",
+      "ask": "lightbridgepumps-ask",
+      "ask_payload": "send-data"
+    }
+  },
+  "database": {
+    "cloud": {
+      "host": "${CLOUD_DB_HOST}",
+      "port": 3306,
+      "user": "${CLOUD_DB_USER}",
+      "password": "${CLOUD_DB_PASSWORD}",
+      "database": "${CLOUD_DB_NAME}",
+      "connection_timeout": 10,
+      "tables": {
+        "pumps": "lightbridge_water_pumps",
+        "alerts": "lightbridge_alerts"
+      }
+    },
+    "local": {
+      "host": "localhost",
+      "port": 3306,
+      "user": "root",
+      "password": "root",
+      "database": "lightbridge_db",
+      "connection_timeout": 10,
+      "tables": {
+        "pumps": "local_lightbridge_water_pumps"
+      }
+    },
+    "sync": {
+      "hourly_sync_minute": 0
+    },
+    "mongo": {
+      "uri": "mongodb://localhost:27017/",
+      "database": "octopus",
+      "collection": "octopus-server-room-monitoring-log"
+    }
+  },
+  "aws": {
+    "rds": {
+      "host": "claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
+      "port": 3306,
+      "user": "claypot_db_user",
+      "password": "Claypot#2202$",
+      "database": "claypot_db",
+      "connection_timeout": 10,
+      "table": "server_monitoring"
+    },
+    "api": {
+      "zone_data_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data",
+      "param_data_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data",
+      "temperature_receipt_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data",
+      "email_alert_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/device_update_status"
+    }
+  },
+  "notifications": {
+    "email": {
+      "username": "quantum_email_alerts_username",
+      "password": "pwd_email_alerts_user",
+      "recipients": "octopus.qa.lightbridge@gmail.com,lightbridge.fms@houseofhiranandani.co.in,lightbridge.pm@houseofhiranandani.co.in",
+      "trip_subject": "Lightbridge pump trip alert",
+      "trip_reverted_subject": "Lightbridge pump trip reverted",
+      "banner_image_url": "https://www.octopus-automation.com/apps/eqi/images/kids.png",
+      "logo_image_url": "https://www.octopus-automation.com/apps/eqi/images/octopus-logo-dark-hoh.png"
+    },
+    "telegram": {
+      "enabled": true,
+      "chat_id": "-1002367114961",
+      "image_path": "pump.jpg",
+      "module_path": "../telegram"
+    }
+  },
+  "network": {
+    "request_timeout_seconds": 15,
+    "verify_ssl": false
+  },
+  "logging": {
+    "directory": "logs",
+    "filename": "lightbridge_pumps.log",
+    "level": "INFO",
+    "max_bytes": 5242880,
+    "backup_count": 5
+  }
+}

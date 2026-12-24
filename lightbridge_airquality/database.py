@@ -1,32 +1,19 @@
 import mysql.connector
 from datetime import datetime
 import gvl
+from config_loader import get_config, get_mysql_conn_params
 
-import json
-import os
-
-
-
-# Get the directory where database.py is located
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Go one level up to the parent folder
-PARENT_DIR = os.path.dirname(PROJECT_DIR)
-
-# Path to external config.json
-CONFIG_JSON_PATH = os.path.join(PARENT_DIR, "config.json")
-
-
-# Load database configuration
-with open(CONFIG_JSON_PATH, "r") as file:
-    db_config = json.load(file)
+db_config = get_config()
 
 # Cloud database connection parameters
-cloud_conn_params = db_config["database"]
+cloud_conn_params = get_mysql_conn_params("database")
+local_conn_params = get_mysql_conn_params("local_database")
 
-print("✅ Database configuration loaded successfully")
+# Table names
+local_table = db_config["local_database"]["table"]
+cloud_table = db_config["database"]["table"]
 
-print ("database connected")
+print("Database configuration loaded successfully")
 
 
 def insert_record(data):
@@ -42,7 +29,7 @@ def insert_record(data):
       # Split the timestamp into date and time
       dt, tm = timestamp.split(' ')
       
-      sql = "INSERT INTO lightbridge_air_quality(loc,dttm,dt,tm,temp,rh,co2,pm25,pm10,tvoc)"
+      sql = f"INSERT INTO {cloud_table}(loc,dttm,dt,tm,temp,rh,co2,pm25,pm10,tvoc)"
       sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
       
       
@@ -93,12 +80,7 @@ def local_insert_record(data):
     print("data inserting in local db=-=-=-==-=")
     try:
       print("Inside try local db")
-      mydb = mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="root",
-        database="lightbridge_db"
-      )
+      mydb = mysql.connector.connect(**local_conn_params)
       # print("after mybd con local db")
 
       mycursor = mydb.cursor()
@@ -110,7 +92,7 @@ def local_insert_record(data):
       # Split the timestamp into date and time
       dt, tm = timestamp.split(' ') 
 
-      sql = "INSERT INTO local_lightbridge_air_quality(loc,dttm,dt,tm,temp,rh,co2,pm25,pm10,tvoc)"
+      sql = f"INSERT INTO {local_table}(loc,dttm,dt,tm,temp,rh,co2,pm25,pm10,tvoc)"
       sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
       
       val = (
@@ -148,18 +130,8 @@ def local_insert_record(data):
           mydb.close()
 
 
-local_conn_params = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': 'root',
-    'database': 'lightbridge_db'
-}
-
-
 # ///////////////////////////////////////////////////
-# Table names
-local_table = 'local_lightbridge_air_quality'
-cloud_table = 'lightbridge_air_quality'
+# Transfer helper
 
 def transfer_and_delete_data(local_conn_params, cloud_conn_params, local_table, cloud_table):
     local_conn = None

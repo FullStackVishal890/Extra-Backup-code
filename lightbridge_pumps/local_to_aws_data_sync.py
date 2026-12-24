@@ -1,59 +1,56 @@
+import logging
 import mysql.connector
-from datetime import datetime
+import config_loader
 import gvl
-import database as local_db
+import database_mongo as local_db
+
+logger = logging.getLogger("lightbridge_pumps.aws_sync")
+
+config = config_loader.load_config()
+_aws_rds_cfg = config["aws"]["rds"]
+aws_conn_params = config_loader.get_mysql_conn_params(_aws_rds_cfg)
+aws_table = _aws_rds_cfg.get("table", "server_monitoring")
 
 
 def sync_records():
+    aws_db = None
+    mycursor = None
     try:
-      aws_db = mysql.connector.connect(
-        host="claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
-        user="claypot_db_user",
-        password="Claypot#2202$",
-        database="claypot_db"
-      )
+        aws_db = mysql.connector.connect(**aws_conn_params)
+        mycursor = aws_db.cursor()
 
-      mycursor = aws_db.cursor()
+        records = local_db.get_all_records()
+        logger.info("Syncing local MongoDB records with AWS RDS table '%s'", aws_table)
 
-      records = local_db.get_all_records()
-      print('records to be synced with server')
-      print('------------------------------')
+        for x in records:
+            record_id = x['_id']
+            sql = (
+                f"INSERT INTO {aws_table} "
+                "(client_id,zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
+            )
+            val = (
+                gvl.client_id,
+                gvl.zone_id,
+                x['device_id'],
+                x['device_name'],
+                x['param_id'],
+                x['param_name'],
+                x['value'],
+                x['dt'],
+                x['setpoint_low'],
+                x['setpoint_high'],
+                x['isAlarm'],
+            )
+            mycursor.execute(sql, val)
+            aws_db.commit()
+            logger.info("%s record inserted into AWS RDS.", mycursor.rowcount)
 
-      
-
-      for x in records:
-        
-        # print(x)
-        record_id = x['_id']
-        device_id = x['device_id']
-        device_name = x['device_name']
-        param_id = x['param_id']
-        param_name = x['param_name']
-        value = x['value']
-        dt = x['dt']
-        setpoint_low = x['setpoint_low']
-        setpoint_high = x['setpoint_high']
-        isAlarm = x['isAlarm']
-
-        # COMMENT THIS LATER
-        # device_id = 100
-
-        # INSERTING RECORD INTO MYSQL DATABASE
-        sql = "INSERT INTO server_monitoring (client_id,zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm)"
-        sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
-        val = (gvl.client_id,gvl.zone_id,device_id,device_name,param_id,param_name,value,dt,setpoint_low,setpoint_high,isAlarm)
-        mycursor.execute(sql, val)
-        aws_db.commit()
-        print(mycursor.rowcount, "record inserted.")
-
-        local_db.delete_record_by_id(record_id)
-
-      mycursor.close()
-      aws_db = None
-
+            local_db.delete_record_by_id(record_id)
     except mysql.connector.Error as err:
-      print("Error while conencting and inserting data into AWS database")
-      print(err)
-      
-
-#insert_param_record()
+        logger.error("Error while connecting and inserting data into AWS database: %s", err)
+    finally:
+        if mycursor:
+            mycursor.close()
+        if aws_db and aws_db.is_connected():
+            aws_db.close()

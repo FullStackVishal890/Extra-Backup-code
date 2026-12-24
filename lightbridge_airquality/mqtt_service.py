@@ -5,16 +5,21 @@ import json
 import gvl
 import plc
 import ssl
+from config_loader import get_config
+
+_mqtt_cfg = get_config()["mqtt"]
+_mqtt_topics = _mqtt_cfg["topics"]
+_mqtt_qos = _mqtt_cfg["qos"]
 
 
 def handle_message(topic,payload):
 
-    if(topic == "lightbridgeAirQuality-ask"):
+    if(topic == _mqtt_topics["ask"]):
         print("request for data from client....")
-        if(payload=='send-data'):
+        if(payload == _mqtt_topics["ask_payload"]):
             gvl.sendMqttData = True
     
-    if topic == 'octopus-fan-command':
+    if topic == _mqtt_topics["fan_command"]:
         payload = payload.replace("'", "\"")
         # print(payload)
         obj = json.loads(payload)
@@ -27,7 +32,7 @@ def handle_message(topic,payload):
             plc.toggle_fan(obj["command"])
 
 
-    if topic == 'quantumPeripheralLightsCommand':
+    if topic == _mqtt_topics["lights_command"]:
         print(payload)
 
         if(payload == 'setLightingManual'):
@@ -57,8 +62,8 @@ def handle_message(topic,payload):
 # Define event callbacks
 def on_connect(client, userdata, flags, rc):
     print("rc: " + str(rc))
-    mqttc.subscribe("lightbridgeAirQuality-ask", 0)
-    mqttc.subscribe("quantumPeripheralLightsCommand", 0)
+    mqttc.subscribe(_mqtt_topics["ask"], _mqtt_qos)
+    mqttc.subscribe(_mqtt_topics["lights_command"], _mqtt_qos)
 
 def on_disconnect(client, userdata, rc):
     print("disconnected...")
@@ -117,7 +122,8 @@ def connect():
 
             # Establish the MQTT connection
             mqttc.connect(gvl.mqtt_broker_details["server_url"], gvl.mqtt_broker_details["port"])
-            mqttc.tls_set(tls_version=ssl.PROTOCOL_TLSv1_2)
+            if _mqtt_cfg["use_tls"]:
+                mqttc.tls_set(tls_version=ssl.PROTOCOL_TLSv1_2)
            
             # Start the MQTT client loop
             mqttc.loop_start()
@@ -127,14 +133,14 @@ def connect():
        
         except Exception as e:
             print(f"...unable to connect to MQTT. Error: {e}")
-            time.sleep(10)  # Retry after waiting for 10 seconds
+            time.sleep(_mqtt_cfg["reconnect_delay_seconds"])  # Retry after waiting
             isMqttConnected = False  # Retry connection
 
 # topic = url.path[1:] or 'octopus'
 
 def subscribe(topic):
-    # Start subscribe, with QoS level 0
-    mqttc.subscribe(topic, 0)
+    # Start subscribe, with configured QoS level
+    mqttc.subscribe(topic, _mqtt_qos)
     
 
 def publish(topic,message):

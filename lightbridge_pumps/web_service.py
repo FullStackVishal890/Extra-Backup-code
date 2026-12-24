@@ -1,86 +1,64 @@
+import logging
 import requests
-import time
+import config_loader
 import gvl
 
-TEMPERATURE_RECIEPT_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data"
-ZONE_DATA_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data"
-PARAM_DATA_SEND_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data"
+logger = logging.getLogger("lightbridge_pumps.web_service")
 
+config = config_loader.load_config()
+_api_cfg = config["aws"]["api"]
+_network_cfg = config.get("network", {})
 
+TEMPERATURE_RECIEPT_URL = _api_cfg["temperature_receipt_url"]
+ZONE_DATA_URL = _api_cfg["zone_data_url"]
+PARAM_DATA_SEND_URL = _api_cfg["param_data_url"]
+REQUEST_TIMEOUT = int(_network_cfg.get("request_timeout_seconds", 15))
+VERIFY_SSL = bool(_network_cfg.get("verify_ssl", False))
 
 
 def get_zone_data():
-    print(f'client ID :  {gvl.client_id}')
-    print(f'Location ID :  {gvl.location_id}')
-    print(f'Zone ID : {gvl.zone_id}')
-    print('')
-    print("Connecting to AWS for zone data...")
-    print('')
-    data_json = {"client_id" : gvl.client_id,"location_id" : gvl.location_id,"zone_id" : gvl.zone_id}
-    # sending post request 
-    r = requests.post(url = ZONE_DATA_URL, json = data_json,verify=False)
+    logger.info("Connecting to AWS for zone data (client=%s, location=%s, zone=%s)", gvl.client_id, gvl.location_id, gvl.zone_id)
+    data_json = {"client_id": gvl.client_id, "location_id": gvl.location_id, "zone_id": gvl.zone_id}
+    r = requests.post(url=ZONE_DATA_URL, json=data_json, verify=VERIFY_SSL, timeout=REQUEST_TIMEOUT)
     data = r.json()
 
-    print("...reply recieved from AWS server")
-    print('')
-    if(not 'dataAvailable' in data or not data['dataAvailable']):
-        print('No data is available from the AWS server')
+    if 'dataAvailable' not in data or not data['dataAvailable']:
+        logger.warning("No data is available from the AWS server")
         return False
 
-    #setting zone name and controller details
     gvl.zone_name = data['data']['zone_name']
     gvl.controller_net_id = data['data']['controller_address']
-    # gvl.controller_net_id = '5.103.234.86.1.1'
     gvl.controller_port = data['data']['controller_port']
-    print('')
-    print(f'Zone Name : {gvl.zone_name}')
-    print(f'Controller AMS NET ID : {gvl.controller_net_id}')
-    print(f'Controller Port : {gvl.controller_port}')
-    print('')
 
-    if(not 'mqttData' in data['data']):
-        print('MQTT Data not available from AWS. Cannot continue without MQTT')
+    if 'mqttData' not in data['data']:
+        logger.warning("MQTT Data not available from AWS. Cannot continue without MQTT")
         return False
-    else:
-        print('Setting MQTT Data...')
-        gvl.mqtt_broker_details = data['data']['mqttData']
+    gvl.mqtt_broker_details = data['data']['mqttData']
 
-    
-    if(not 'parameter_list' in data['data']):
-        print('Devices and Parameters data (parameter_map) is not available from AWS. Cannot continue without device data')
+    if 'parameter_list' not in data['data']:
+        logger.warning("Devices and Parameters data (parameter_list) is not available from AWS.")
         return False
-    else:
-        print('Setting Device and Parameter data...')
-        gvl.parameter_list = data['data']['parameter_list']
+    gvl.parameter_list = data['data']['parameter_list']
 
-        # print(gvl.parameter_list)
-    
     return True
 
-    # print(data)
 
-def send_param_data(param_id,param_value):
-    print(f'sending data to aws...({param_id},{param_value})')
-    data_json = {"param_id" : param_id, "param_value" : param_value}
-    r = requests.post(url = PARAM_DATA_SEND_URL, json = data_json,headers={'Connection':'close'})
+def send_param_data(param_id, param_value):
+    logger.info("Sending param data to AWS (%s)", param_id)
+    data_json = {"param_id": param_id, "param_value": param_value}
+    requests.post(
+        url=PARAM_DATA_SEND_URL,
+        json=data_json,
+        headers={'Connection': 'close'},
+        timeout=REQUEST_TIMEOUT,
+    )
 
-def send_device_type_data(json):
-    print(f'sending data for all devices of a paticular device type to aws...')
-    print(json)
 
-# def sendMail(subject,body,recipients):
-#     data = '{"quantumEmailAlert" : true,"username":"' + gvl.email_details["username"] + '","password" : "' + gvl.email_details["password"] + '","emailSubject" : "' + subject + '","emailBody" : "' + body + '","recipients" : "' + recipients + '"}'
-#     print("send mail called")
-#     try:
-#         # print( gvl.email_details["username"] )
-#         # print(gvl.email_details["password"])
-#         # print("body",body)
-#         print("recipient",recipients)
-#         x=requests.post(gvl.email_details["url"],data=data)
+def send_device_type_data(payload):
+    logger.info("Sending device type data to AWS")
+    logger.debug("%s", payload)
 
-#     except:
-#         print("Error while sending email")
-#############################################################
+
 def sendMail(subject, body, recipients):
     data = {
         "quantumEmailAlert": True,
@@ -88,34 +66,15 @@ def sendMail(subject, body, recipients):
         "password": gvl.email_details["password"],
         "emailSubject": subject,
         "emailBody": body,
-        "recipients": recipients
+        "recipients": recipients,
     }
     try:
-        response = requests.post(gvl.email_details["url"], json=data)
-        response.raise_for_status()  # Raise an error for bad HTTP status
-        print("Email sent successfully.")
-    except requests.RequestException as e:
-        print(f"Error while sending email: {e}")
-##################################################
-# def sendMail(subject, body, recipients):
-#     data = {
-#         "quantumEmailAlert": True,
-#         "username": gvl.email_details["username"],
-#         "password": gvl.email_details["password"],
-#         "emailSubject": subject,
-#         "emailBody": body,
-#         "recipients": recipients
-#     }
-    
-#     print("send mail called")
-#     try:
-#         # print(gvl.email_details["username"])
-#         # print(gvl.email_details["password"])
-#         # print("body", body)
-#         print("recipient", recipients)
-#         x = requests.post(gvl.email_details["url"], json=data, headers={'Content-Type': 'application/json'})
-#         print("mail sent successfully!!")
-
-#     except Exception as e:
-#         print("Error while sending email:", e)
-    
+        response = requests.post(
+            gvl.email_details["url"],
+            json=data,
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        logger.info("Email sent successfully.")
+    except requests.RequestException as exc:
+        logger.error("Error while sending email: %s", exc)

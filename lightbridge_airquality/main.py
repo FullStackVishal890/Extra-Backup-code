@@ -20,7 +20,11 @@ import time
 # import local_to_aws_data_sync as syncer
 
 import sys, os
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'telegram'))
+from config_loader import get_config
+
+_config = get_config()
+_telegram_rel_path = _config["app"]["telegram_module_rel_path"]
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), _telegram_rel_path))
 # print(sys.path)
 try:
     print("will try to import telegram")
@@ -32,8 +36,8 @@ except Exception as e:
     print("telegram exception ended")
 
 
-web_send_counter=300
-web_send_threshold = 300
+web_send_counter = _config["sync"]["web_send_counter_initial"]
+web_send_threshold = _config["sync"]["web_send_threshold"]
 dbWritten = False
 
 dbAQILastWriteYear = None
@@ -97,7 +101,7 @@ def data_retrieval_repeater():
                         for param in item["parameters"]:
                             try:
                                 # x = param["default_value"]
-                                x = plcObj.read_by_name("GVL_AQI."+param["PLCVariableName"], param["PLCVariableDataType"])
+                                x = plcObj.read_by_name(_config["plc"]["aqi_var_prefix"] + param["PLCVariableName"], param["PLCVariableDataType"])
                                 # print("x:==>", x) 
                                 parameter_data = {param["MQTTVariableName"]: x}
 
@@ -129,7 +133,7 @@ def data_retrieval_repeater():
                         complete_database_data.append(item_table_data)
                         # print("Cooomplete=-=-=-=>",mqtt_obj['items'])
             # check_interne7_and_insert(data)  
-            if(dt.minute%10==0):
+            if(dt.minute % _config["sync"]["db_write_interval_minutes"] == 0):
                 if(dbWritten==False):
                     db.transfer_and_delete_data(db.local_conn_params, db.cloud_conn_params, db.local_table, db.cloud_table)
 
@@ -152,15 +156,16 @@ def data_retrieval_repeater():
 
            
             
-        time.sleep(2)
+        time.sleep(_config["plc"]["poll_interval_seconds"])
 
         # threading.Timer(2, data_retrieval_repeater).start()
 
 
-# if ws.get_zone_data():
-plc.check_controller_availability()
-mqtt.connect()
-data_retrieval_repeater()
-input("")
+if __name__ == "__main__":
+    # if ws.get_zone_data():
+    plc.check_controller_availability()
+    mqtt.connect()
+    data_retrieval_repeater()
+    input("")
 
 

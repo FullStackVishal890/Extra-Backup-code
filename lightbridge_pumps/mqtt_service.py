@@ -1,93 +1,93 @@
-import paho.mqtt.client as mqtt
-import os, urllib.parse as urlparse
-import time
-import json
-import gvl
-import plc
+import logging
 import ssl
+import time
+import paho.mqtt.client as mqtt
+import config_loader
+import gvl
+
+logger = logging.getLogger("lightbridge_pumps.mqtt")
+
+config = config_loader.load_config()
+_mqtt_cfg = config["mqtt"]
+_topics_cfg = _mqtt_cfg["topics"]
+_ask_topic = _topics_cfg["ask"]
+_ask_payload = _topics_cfg.get("ask_payload", "send-data")
+_qos = int(_mqtt_cfg.get("qos", 0))
+_reconnect_delay = int(_mqtt_cfg.get("reconnect_delay_seconds", 10))
 
 
-def handle_message(topic,payload):
-    if(topic == "lightbridgepumps-ask"):
-        print("request for data from client....")
-        if(payload=='send-data'):
+def handle_message(topic, payload):
+    if topic == _ask_topic:
+        logger.info("Request for data from client on topic '%s'", topic)
+        if payload == _ask_payload:
             gvl.sendMqttData = True
-# Define event callbacks
+
 
 def on_connect(client, userdata, flags, rc):
-    print("rc: " + str(rc))
-    mqttc.subscribe("lightbridgepumps-ask")
-    # mqttc.subscribe("octopus-fan-command", 0)
-    
+    logger.info("MQTT connected with result code: %s", rc)
+    mqttc.subscribe(_ask_topic, qos=_qos)
+
+
 def on_disconnect(client, userdata, rc):
-    print("disconnected...")
+    logger.warning("MQTT disconnected (rc=%s), reconnecting...", rc)
     connect()
 
+
 def on_message(client, obj, msg):
-    # print(msg.topic + " " + str(msg.qos) + " " + str(msg.payload))
-    handle_message(msg.topic,msg.payload.decode('utf-8'))
+    handle_message(msg.topic, msg.payload.decode('utf-8'))
 
 
 def on_publish(client, obj, mid):
-    # print("publish------mid: " + str(mid))
     pass
-    
+
 
 def on_subscribe(client, obj, mid, granted_qos):
-    print("Subscribed: " + str(mid) + " " + str(granted_qos))
-    print("subscribe")
+    logger.info("Subscribed: mid=%s qos=%s", mid, granted_qos)
+
 
 def on_log(client, obj, level, string):
-    print(string)
+    logger.debug("MQTT log: %s", string)
 
 
+if hasattr(mqtt, "CallbackAPIVersion"):
+    mqttc = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+else:
+    mqttc = mqtt.Client()
 
-mqttc = mqtt.Client()
-# Assign event callbacks
 mqttc.on_message = on_message
 mqttc.on_connect = on_connect
+mqttc.on_disconnect = on_disconnect
 mqttc.on_publish = on_publish
 mqttc.on_subscribe = on_subscribe
-# Uncomment to enable debug messages
-#mqttc.on_log = on_log
 
-# print(mqttc.on_connect)
 
 def connect():
     isMqttConnected = False
-    while isMqttConnected == False:
+    while not isMqttConnected:
         try:
-            mqttc.connect(gvl.mqtt_broker_details["server_url"], gvl.mqtt_broker_details["port"])
-            mqttc.username_pw_set(gvl.mqtt_broker_details["user"], gvl.mqtt_broker_details["pass"])
-            mqttc.tls_set(tls_version=ssl.PROTOCOL_TLSv1_2) 
+            user = gvl.mqtt_broker_details.get("user", "")
+            password = gvl.mqtt_broker_details.get("pass", "")
+            if user:
+                mqttc.username_pw_set(user, password)
 
+            if gvl.mqtt_broker_details.get("tls_enabled", True):
+                mqttc.tls_set(tls_version=ssl.PROTOCOL_TLSv1_2)
+
+            mqttc.connect(
+                gvl.mqtt_broker_details["server_url"],
+                int(gvl.mqtt_broker_details["port"]),
+            )
             mqttc.loop_start()
             isMqttConnected = True
-        except:
-            print("...unable to connect to MQTT")
-            time.sleep(10)
-            isMqttConnected = False  
+        except Exception as exc:
+            logger.error("Unable to connect to MQTT broker: %s", exc)
+            time.sleep(_reconnect_delay)
+            isMqttConnected = False
 
-# topic = url.path[1:] or 'octopus'
 
 def subscribe(topic):
-    # Start subscribe, with QoS level 0
-    mqttc.subscribe(topic, 0)
-    
-
-def publish(topic,message):
-    # Publish a message
-    # print(message)
-    
-    mqttc.publish(topic, message)
-    # print("mqtt published---")
+    mqttc.subscribe(topic, _qos)
 
 
-
-
-
-# Continue the network loop, exit when an error occurs
-# rc = 0
-# while rc == 0:
-#     rc = mqttc.loop()
-# print("rc: " + str(rc))
+def publish(topic, message):
+    mqttc.publish(topic, message, qos=_qos)

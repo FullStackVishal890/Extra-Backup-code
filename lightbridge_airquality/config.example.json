@@ -1,0 +1,1048 @@
+{
+  "app": {
+    "client_id": 15,
+    "location_id": 7,
+    "zone_id": 11,
+    "zone_name": "",
+    "telegram_module_rel_path": "../telegram"
+  },
+  "plc": {
+    "controller_port": 851,
+    "plc_val_prefix": ".",
+    "aqi_var_prefix": "GVL_AQI.",
+    "availability_tag": "GVL_AQI.controller_available",
+    "control_var_prefix": "GVL.",
+    "lighting_auto_tag": "lightingOctopusAuto",
+    "light_group_command_template": "light_group_{num}_command",
+    "retry_delay_seconds": 10,
+    "poll_interval_seconds": 2,
+    "parameter_list": [
+      {
+        "device_type": "airQuality",
+        "mqtt_topic": "lightbridgeAirQuality",
+        "table": "lightbridge_air_quality",
+        "frequency": 3600,
+        "counter": 0,
+        "controllers": [
+          {
+            "controller_name": "CRISIL-AQI-GROUND-FLOOR-CX",
+            "controller_net_id": "192.168.20.52.1.1",
+            "dbWrite": true,
+            "controllerObj": null,
+            "items": [
+              {
+                "id": "aq1",
+                "name": "FLOOR GROUND CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "cr_gnd_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "cr_gnd_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "cr_gnd_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "cr_gnd_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "cr_gnd_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "cr_gnd_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "controller_name": "GROUND-FLOOR-NON-CRISIL-CX",
+            "controller_net_id": "192.168.20.63.1.1",
+            "dbWrite": true,
+            "controllerObj": null,
+            "items": [
+              {
+                "id": "aq2",
+                "name": "FLOOR GROUND NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "gnd_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq3",
+                "name": "FLOOR GROUND LIFT LOBBY NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "gnd_ll_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_ll_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_ll_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_ll_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_ll_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "gnd_ll_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "controller_name": "2ND-FLOOR-AQI-CX",
+            "controller_net_id": "192.168.20.66.1.1",
+            "dbWrite": true,
+            "controllerObj": null,
+            "items": [
+              {
+                "id": "aq4",
+                "name": "FLOOR 2 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor2_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor2_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor2_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor2_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor2_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor2_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq5",
+                "name": "FLOOR 4 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor4_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor4_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor4_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor4_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor4_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor4_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq6",
+                "name": "FLOOR 6 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor6_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor6_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor6_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor6_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor6_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor6_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq7",
+                "name": "FLOOR 8 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor8_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor8_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor8_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor8_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor8_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor8_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "controller_name": "3RD-FLOOR-AQI-PLC-CX",
+            "controller_net_id": "192.168.20.67.1.1",
+            "dbWrite": true,
+            "controllerObj": null,
+            "items": [
+              {
+                "id": "aq8",
+                "name": "FLOOR 3 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor3_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor3_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor3_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor3_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor3_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor3_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq9",
+                "name": "FLOOR 5 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor5_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor5_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor5_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor5_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor5_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor5_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq10",
+                "name": "FLOOR 7 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor7_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor7_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor7_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor7_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor7_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor7_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq11",
+                "name": "FLOOR 9 NON-CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor9_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor9_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor9_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor9_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor9_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor9_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "controller_name": "10THFLR-CRISIL-PLC",
+            "controller_net_id": "192.168.20.51.1.1",
+            "dbWrite": true,
+            "controllerObj": null,
+            "items": [
+              {
+                "id": "aq12",
+                "name": "FLOOR 10 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor10_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor10_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor10_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor10_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor10_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor10_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq13",
+                "name": "FLOOR 11 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor11_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor11_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor11_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor11_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor11_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor11_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq14",
+                "name": "FLOOR 12 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor12_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor12_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor12_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor12_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor12_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor12_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq15",
+                "name": "FLOOR 13 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor13_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor13_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor13_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor13_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor13_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor13_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq16",
+                "name": "FLOOR 14 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor14_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor14_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor14_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor14_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor14_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor14_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              },
+              {
+                "id": "aq17",
+                "name": "FLOOR 15 CRISIL",
+                "parameters": [
+                  {
+                    "PLCVariableName": "floor15_temp",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "temp",
+                    "columnName": "temp",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor15_rh",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "rh",
+                    "columnName": "rh",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor15_co2",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "co2",
+                    "columnName": "co2",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor15_pm25",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm25",
+                    "columnName": "p25",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor15_pm10",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "pm10",
+                    "columnName": "pm10",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  },
+                  {
+                    "PLCVariableName": "floor15_tvoc",
+                    "PLCVariableDataType": "REAL",
+                    "MQTTVariableName": "tvoc",
+                    "columnName": "tvoc",
+                    "lastValue": 0,
+                    "dbWrite": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "mqtt": {
+    "server_url": "REPLACE_ME",
+    "port": "REPLACE_ME",
+    "user": "REPLACE_ME",
+    "pass": "REPLACE_ME",
+    "use_tls": true,
+    "qos": 0,
+    "reconnect_delay_seconds": 10,
+    "topics": {
+      "ask": "lightbridgeAirQuality-ask",
+      "ask_payload": "send-data",
+      "fan_command": "octopus-fan-command",
+      "lights_command": "quantumPeripheralLightsCommand"
+    }
+  },
+  "database": {
+    "host": "REPLACE_ME",
+    "user": "REPLACE_ME",
+    "password": "REPLACE_ME",
+    "database": "REPLACE_ME",
+    "table": "lightbridge_air_quality"
+  },
+  "local_database": {
+    "host": "localhost",
+    "user": "root",
+    "password": "REPLACE_ME",
+    "database": "lightbridge_db",
+    "table": "local_lightbridge_air_quality"
+  },
+  "mongo_database": {
+    "uri": "mongodb://localhost:27017/",
+    "database": "octopus",
+    "collection": "octopus-server-room-monitoring-log"
+  },
+  "aws_sync_database": {
+    "host": "claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
+    "user": "claypot_db_user",
+    "password": "REPLACE_ME",
+    "database": "claypot_db",
+    "table": "server_monitoring"
+  },
+  "sync": {
+    "db_write_interval_minutes": 10,
+    "web_send_counter_initial": 300,
+    "web_send_threshold": 300
+  },
+  "web_service": {
+    "temperature_receipt_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data",
+    "zone_data_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data",
+    "param_data_send_url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data",
+    "verify_ssl": false
+  },
+  "alerts": {
+    "previous_temperature_reading": 0,
+    "temperature_difference_trigger": 0.005,
+    "fan_trigger_temperature": 30,
+    "fan_mode": 0,
+    "fan_status": 0
+  }
+}

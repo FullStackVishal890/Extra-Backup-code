@@ -1,10 +1,13 @@
 import requests
 import time
 import gvl
+from config_loader import get_config
 
-TEMPERATURE_RECIEPT_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/receive-temperature-data"
-ZONE_DATA_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-zone-data"
-PARAM_DATA_SEND_URL = "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/bms-param-data"
+_ws_cfg = get_config()["web_service"]
+TEMPERATURE_RECIEPT_URL = _ws_cfg["temperature_receipt_url"]
+ZONE_DATA_URL = _ws_cfg["zone_data_url"]
+PARAM_DATA_SEND_URL = _ws_cfg["param_data_send_url"]
+VERIFY_SSL = _ws_cfg["verify_ssl"]
 
 
 
@@ -18,7 +21,7 @@ def get_zone_data():
     print('')
     data_json = {"client_id" : gvl.client_id,"location_id" : gvl.location_id,"zone_id" : gvl.zone_id}
     # sending post request 
-    r = requests.post(url = ZONE_DATA_URL, json = data_json,verify=False)
+    r = requests.post(url = ZONE_DATA_URL, json = data_json, verify=VERIFY_SSL)
     data = r.json()
 
     print("...reply recieved from AWS server")

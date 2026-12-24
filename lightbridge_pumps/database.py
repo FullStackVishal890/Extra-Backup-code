@@ -1,340 +1,258 @@
+import logging
 import mysql.connector
 from datetime import datetime
-import gvl
+import config_loader
 
-import json
-import os
+logger = logging.getLogger("lightbridge_pumps.database")
 
-
-
-# Get the directory where database.py is located
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Go one level up to the parent folder
-PARENT_DIR = os.path.dirname(PROJECT_DIR)
-
-# Path to external config.json
-CONFIG_JSON_PATH = os.path.join(PARENT_DIR, "config.json")
-
-
-# Load database configuration
-with open(CONFIG_JSON_PATH, "r") as file:
-    db_config = json.load(file)
+config = config_loader.load_config()
+_db_cfg = config["database"]
 
 # Cloud database connection parameters
-cloud_conn_params = db_config["database"]
+cloud_conn_params = config_loader.get_mysql_conn_params(_db_cfg["cloud"])
 
-print("✅ Database configuration loaded successfully")
+# Local database connection parameters
+local_conn_params = config_loader.get_mysql_conn_params(_db_cfg["local"])
 
-
-print ("database connected")
-
-
+# Table names
+local_table = _db_cfg["local"]["tables"]["pumps"]
+cloud_table = _db_cfg["cloud"]["tables"]["pumps"]
+alerts_table = _db_cfg["cloud"]["tables"]["alerts"]
 
 
 def insert_record(data):
-    print("data=-=-=-==-=",data)
+    mydb = None
+    mycursor = None
     try:
-      mydb = mysql.connector.connect(**cloud_conn_params)
+        mydb = mysql.connector.connect(**cloud_conn_params)
+        mycursor = mydb.cursor()
 
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        sql = (
+            f"INSERT INTO {cloud_table} "
+            "(pump_id,pump_name,run_status,trip_status,dt,DP_status,actual_status) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)"
+        )
 
-      mycursor = mydb.cursor()
-
-      timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-      sql = "INSERT INTO lightbridge_water_pumps (pump_id,pump_name,run_status,trip_status,dt,DP_status,actual_status)"
-      sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s)"
-      # print("@@@==>",data)
-      # print("{[]}==>",data['parameters']['RunStatus'])
-      # if 'meter_id' not in data or 'meter_name' not in data:
-      #       print("Error: 'meter_id' or 'meter_name' is missing from the data.")
-      #       return
-      
-
-      if 'run_status' in data:
-        if (data['id'] == 'boosterPump2' or data['id'] == 'boosterPump1'):
-          val = (
-              data['id'],
-              data['name'],
-              data['run_status'],
-              data['trip_status'],
-              timestamp,
-              False,
-              data['actual_status'],
-          )
+        if 'run_status' in data:
+            dp_status = False if data['id'] in ('boosterPump1', 'boosterPump2') else data.get('DP_status', False)
+            val = (
+                data['id'],
+                data['name'],
+                data['run_status'],
+                data['trip_status'],
+                timestamp,
+                dp_status,
+                data['actual_status'],
+            )
         else:
-
-          val = (
-              data['id'],
-              data['name'],
-              data['run_status'],
-              data['trip_status'],
-              timestamp,
-              data['DP_status'],
-              data['actual_status'],
-          )
-
-      else:
-          if (data['item_id'] == 'boosterPump2' or data['item_id'] == 'boosterPump1'):
+            dp_status = (
+                False
+                if data['item_id'] in ('boosterPump1', 'boosterPump2')
+                else data['parameters'].get('DPStatus', False)
+            )
             val = (
-              data['item_id'],
-              data['item_name'],
-              data['parameters']['RunStatus'],
-              data['parameters']['TripStatus'],
-              timestamp,
-              False,
-              data['parameters']['ActualStatus']
-          )
-          else:
-            val = (
-              data['item_id'],
-              data['item_name'],
-              data['parameters']['RunStatus'],
-              data['parameters']['TripStatus'],
-              timestamp,
-              data['parameters']['DPStatus'],
-              data['parameters']['ActualStatus']
-          )
-              
-            
+                data['item_id'],
+                data['item_name'],
+                data['parameters']['RunStatus'],
+                data['parameters']['TripStatus'],
+                timestamp,
+                dp_status,
+                data['parameters']['ActualStatus'],
+            )
 
-          
-
-
-      
-      # print("valuessss==>",val)
-      # val = (data["meter_id"],data["meter_name"],data["total_watts"],data["power_factor"],data["VLL_average"],data["VLN_average"],data["avg_ampere"],data["kwh"],timestamp)
-      mycursor.execute(sql, val)
-      mydb.commit()
-      print(mycursor.rowcount, "record inserted.")
-      mycursor.close()
-      mydb = None
-    except:
-      print("Error while inserting data to the cloud database")
-      local_insert_record(data)
+        mycursor.execute(sql, val)
+        mydb.commit()
+        logger.info("%s record inserted into cloud table '%s'.", mycursor.rowcount, cloud_table)
+    except Exception as exc:
+        logger.error("Error while inserting data to the cloud database: %s", exc)
+        local_insert_record(data)
     finally:
-      # Close cursor
-      if mycursor:
-          mycursor.close()
-      # Close connection
-      if mydb:
-          mydb.close()
+        if mycursor:
+            mycursor.close()
+        if mydb:
+            mydb.close()
 
 
 def local_insert_record(data):
-    print("data inserting in local db=-=-=-==-=")
+    mydb = None
+    mycursor = None
     try:
-      mydb = mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="root",
-        database="lightbridge_db"
-      )
+        mydb = mysql.connector.connect(**local_conn_params)
+        mycursor = mydb.cursor()
 
-      mycursor = mydb.cursor()
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        sql = (
+            f"INSERT INTO {local_table} "
+            "(pump_id,pump_name,run_status,trip_status,dt,DP_status,actual_status) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)"
+        )
 
-      timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-      sql = "INSERT INTO local_lightbridge_water_pumps (pump_id,pump_name,run_status,trip_status,dt,DP_status,actual_status)"
-      sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s)"
-      # print("(())==>",data)
-      
-      # if 'meter_id' not in data or 'meter_name' not in data:
-      #       print("Error: 'meter_id' or 'meter_name' is missing from the data.")
-      #       return
-      if 'run_status' in data:
-          val = (
-              data['id'],
-              data['name'],
-              data['run_status'],
-              data['trip_status'],
-              timestamp,
-              data['DP_status'],
-              data['actual_status'],
-          )
-      else:
-          val = (
-              data['item_id'],
-              data['item_name'],
-              data['parameters']['RunStatus'],
-              data['parameters']['TripStatus'],
-              timestamp,
-              data['parameters']['DPStatus'],
-              data['parameters']['ActualStatus']
-          )
-      # print("valuessss==>",val)
-      # val = (data["meter_id"],data["meter_name"],data["total_watts"],data["power_factor"],data["VLL_average"],data["VLN_average"],data["avg_ampere"],data["kwh"],timestamp)
-      mycursor.execute(sql, val)
-      mydb.commit()
-      print(mycursor.rowcount, "record inserted locally.")
-      mycursor.close()
-      mydb = None
-    except:
-      print("Error while inserting data to the database")  
+        if 'run_status' in data:
+            dp_status = False if data['id'] in ('boosterPump1', 'boosterPump2') else data.get('DP_status', False)
+            val = (
+                data['id'],
+                data['name'],
+                data['run_status'],
+                data['trip_status'],
+                timestamp,
+                dp_status,
+                data['actual_status'],
+            )
+        else:
+            dp_status = (
+                False
+                if data['item_id'] in ('boosterPump1', 'boosterPump2')
+                else data['parameters'].get('DPStatus', False)
+            )
+            val = (
+                data['item_id'],
+                data['item_name'],
+                data['parameters']['RunStatus'],
+                data['parameters']['TripStatus'],
+                timestamp,
+                dp_status,
+                data['parameters']['ActualStatus'],
+            )
+
+        mycursor.execute(sql, val)
+        mydb.commit()
+        logger.info("%s record inserted locally into '%s'.", mycursor.rowcount, local_table)
+    except Exception as exc:
+        logger.error("Error while inserting data to the local database: %s", exc)
     finally:
-      # Close cursor
-      if mycursor:
-          mycursor.close()
-      # Close connection
-      if mydb:
-          mydb.close()
+        if mycursor:
+            mycursor.close()
+        if mydb:
+            mydb.close()
+
 
 def get_previous_em_records():
-  try:
-    mydb = mysql.connector.connect(**cloud_conn_params)
-
-
-    mycursor = mydb.cursor()
-
-    sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em5' and kwh>0 ORDER BY id desc LIMIT 1"
-    # or meter_id='em6' or meter_id='em8'"
-    mycursor.execute(sql)
-    x=mycursor.fetchall()
-    em5PrevKwh = x[0][0]
-
-    sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em6' and kwh>0 ORDER BY id desc LIMIT 1"
-    # or meter_id='em6' or meter_id='em8'"
-    mycursor.execute(sql)
-    x=mycursor.fetchall()
-    em6PrevKwh = x[0][0]
-    
-    sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em8' and kwh>0 ORDER BY id desc LIMIT 1"
-    # or meter_id='em6' or meter_id='em8'"
-    mycursor.execute(sql)
-    x=mycursor.fetchall()
-    em8PrevKwh = x[0][0]
-
-    mycursor.close()
     mydb = None
+    mycursor = None
+    try:
+        mydb = mysql.connector.connect(**cloud_conn_params)
+        mycursor = mydb.cursor()
 
-    return [em5PrevKwh,em6PrevKwh,em8PrevKwh]
-  except:
-    print("Error while retrieving em5,em6,em8 data from database")
-    return [0,0,0]
-  finally:
-      # Close cursor
-      if mycursor:
-          mycursor.close()
-      # Close connection
-      if mydb:
-          mydb.close()
+        sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em5' and kwh>0 ORDER BY id desc LIMIT 1"
+        mycursor.execute(sql)
+        x = mycursor.fetchall()
+        em5PrevKwh = x[0][0]
+
+        sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em6' and kwh>0 ORDER BY id desc LIMIT 1"
+        mycursor.execute(sql)
+        x = mycursor.fetchall()
+        em6PrevKwh = x[0][0]
+
+        sql = "SELECT kwh FROM quantum_electric_meters WHERE meter_id='em8' and kwh>0 ORDER BY id desc LIMIT 1"
+        mycursor.execute(sql)
+        x = mycursor.fetchall()
+        em8PrevKwh = x[0][0]
+
+        return [em5PrevKwh, em6PrevKwh, em8PrevKwh]
+    except Exception as exc:
+        logger.error("Error while retrieving em5,em6,em8 data from database: %s", exc)
+        return [0, 0, 0]
+    finally:
+        if mycursor:
+            mycursor.close()
+        if mydb:
+            mydb.close()
+
 
 def insert_air_quality_record(data):
-    # print(data)
+    mydb = None
+    mycursor = None
     try:
-      mydb = mysql.connector.connect(**cloud_conn_params)
+        mydb = mysql.connector.connect(**cloud_conn_params)
+        mycursor = mydb.cursor()
 
-
-      mycursor = mydb.cursor()
-
-      timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-      sql = "INSERT INTO quantum_air_quality(loc,dt,temp,rh,co2,pm25,pm10,tvoc)"
-      sql = sql +" VALUES (%s,%s,%s,%s,%s,%s,%s,%s)"
-      val = (data["id"],timestamp,data["temp"],data["rh"],data["co2"],data["pm25"],data["pm10"],data["tvoc"])
-      mycursor.execute(sql, val)
-      mydb.commit()
-      # print(mycursor.rowcount, "Air quality record inserted.")
-      mycursor.close()
-      mydb = None
-      return True
-    except:
-      print("Error while inserting Air Quality data to the database")  
-      return False
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        sql = "INSERT INTO quantum_air_quality(loc,dt,temp,rh,co2,pm25,pm10,tvoc) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)"
+        val = (data["id"], timestamp, data["temp"], data["rh"], data["co2"], data["pm25"], data["pm10"], data["tvoc"])
+        mycursor.execute(sql, val)
+        mydb.commit()
+        return True
+    except Exception as exc:
+        logger.error("Error while inserting Air Quality data to the database: %s", exc)
+        return False
     finally:
-      # Close cursor
-      if mycursor:
-          mycursor.close()
-      # Close connection
-      if mydb:
-          mydb.close()
+        if mycursor:
+            mycursor.close()
+        if mydb:
+            mydb.close()
 
-
-local_conn_params = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': 'root',
-    'database': 'lightbridge_db'
-}
-
-# Cloud database connection parameters
-
-
-# Table names
-local_table = 'local_lightbridge_water_pumps'
-cloud_table = 'lightbridge_water_pumps'
 
 def transfer_and_delete_data(local_conn_params, cloud_conn_params, local_table, cloud_table):
     local_conn = None
     cloud_conn = None
+    local_cursor = None
+    cloud_cursor = None
     try:
-        print("inside the transfer(((())))")
-        # Connect to the local database
         local_conn = mysql.connector.connect(**local_conn_params)
         local_cursor = local_conn.cursor()
 
-        # Check if data exists in the local table
         local_cursor.execute(f"SELECT COUNT(*) FROM {local_table}")
         record_count = local_cursor.fetchone()[0]
-        print("record,===>",record_count)
 
         if record_count == 0:
-            print("No data to transfer=====.")
+            logger.debug("No local records to transfer from '%s'.", local_table)
             return
 
-        # Retrieve data from the local table
         local_cursor.execute(f"SELECT * FROM {local_table}")
         rows = local_cursor.fetchall()
 
-
-
-        # Connect to the cloud database
         cloud_conn = mysql.connector.connect(**cloud_conn_params)
-        print("cloud_conn",cloud_conn)
         cloud_cursor = cloud_conn.cursor()
 
-        # Get the column names from the local table
         column_names = [i[0] for i in local_cursor.description if i[0] != 'id']
         columns = ', '.join(column_names)
         placeholders = ', '.join(['%s'] * len(column_names))
 
-        # Insert data into the cloud table
         sql_insert_query = f"INSERT INTO {cloud_table} ({columns}) VALUES ({placeholders})"
-        filtered_rows = [tuple(row[i] for i in range(len(row)) if local_cursor.description[i][0] != 'id')for row in rows]
-        # print("filtered_row==00==>",filtered_rows)
+        filtered_rows = [
+            tuple(row[i] for i in range(len(row)) if local_cursor.description[i][0] != 'id')
+            for row in rows
+        ]
         cloud_cursor.executemany(sql_insert_query, filtered_rows)
         cloud_conn.commit()
-        print(f"{cloud_cursor.rowcount} records inserted into cloud database.")
+        logger.info("%s records inserted into cloud database '%s'.", cloud_cursor.rowcount, cloud_table)
 
-        # # Delete data from the local table
         local_cursor.execute(f"DELETE FROM {local_table}")
         local_conn.commit()
-        print(f"All records deleted from local table '{local_table}'.")
-
+        logger.info("All records deleted from local table '%s'.", local_table)
     except mysql.connector.Error as error:
-        print("Error:", error)
+        logger.error("Error transferring local data to cloud: %s", error)
     finally:
-        if local_conn and local_conn.is_connected():
+        if local_cursor:
             local_cursor.close()
+        if local_conn and local_conn.is_connected():
             local_conn.close()
-        if cloud_conn and cloud_conn.is_connected():
+        if cloud_cursor:
             cloud_cursor.close()
+        if cloud_conn and cloud_conn.is_connected():
             cloud_conn.close()
 
-def insert_pump_trip_alert(msg,level):
 
+def insert_pump_trip_alert(msg, level):
+    mydb = None
+    mycursor = None
     try:
-      mydb = mysql.connector.connect(**cloud_conn_params)
+        mydb = mysql.connector.connect(**cloud_conn_params)
+        mycursor = mydb.cursor()
 
-
-      mycursor = mydb.cursor()
-
-      timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-      sql = "INSERT INTO lightbridge_alerts (dt,type,message,ack)"
-      sql = sql +" VALUES (%s,%s,%s,%s)"
-      val = (timestamp,level,msg,0)
-      mycursor.execute(sql, val)
-      mydb.commit()
-      print(mycursor.rowcount, " alert record inserted.")
-      mycursor.close()
-      mydb = None
-      return True
-    except:
-      print("Error while inserting data to the alert table")
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        sql = f"INSERT INTO {alerts_table} (dt,type,message,ack) VALUES (%s,%s,%s,%s)"
+        val = (timestamp, level, msg, 0)
+        mycursor.execute(sql, val)
+        mydb.commit()
+        logger.info("%s alert record inserted into '%s'.", mycursor.rowcount, alerts_table)
+        return True
+    except Exception as exc:
+        logger.error("Error while inserting data to the alert table: %s", exc)
+        return False
+    finally:
+        if mycursor:
+            mycursor.close()
+        if mydb:
+            mydb.close()

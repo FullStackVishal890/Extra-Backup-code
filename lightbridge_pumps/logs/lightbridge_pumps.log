@@ -1,0 +1,2 @@
+2026-12-24 09:31:35 [WARNING] lightbridge_pumps: Telegram module unavailable (No module named 'telegram_send_message'). Telegram alerts will be skipped.
+2026-12-24 09:31:36 [INFO] lightbridge_pumps.mqtt: Request for data from client on topic 'lightbridgepumps-ask'

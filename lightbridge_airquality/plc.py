@@ -5,6 +5,9 @@ import os
 
 import time
 import os
+from config_loader import get_config
+
+_plc_cfg = get_config()["plc"]
 
 for allcontroller in gvl.parameter_list[0]["controllers"]:
     print("##",allcontroller['controller_net_id'])
@@ -38,25 +41,27 @@ def check_controller_availability():
                 plc_out.open()
                 print("plc connection out")
                 
-                isControllerAvailable = plc_in.read_by_name('GVL_AQI.controller_available', pyads.PLCTYPE_BOOL)
+                isControllerAvailable = plc_in.read_by_name(_plc_cfg["availability_tag"], pyads.PLCTYPE_BOOL)
                 # isControllerAvailable = True
                 print("isControllerAvailable",isControllerAvailable)
 
             
         except:
             print("...unable to connect to controller")
-            time.sleep(10)
+            time.sleep(_plc_cfg["retry_delay_seconds"])
     
 
 def setLightingAuto(x):
-    plc_out.write_by_name('GVL.lightingOctopusAuto', x, pyads.PLCTYPE_BOOL)
+    plc_out.write_by_name(_plc_cfg["control_var_prefix"] + _plc_cfg["lighting_auto_tag"], x, pyads.PLCTYPE_BOOL)
 
 def startLightGroup(num):
-    plc_out.write_by_name('GVL.light_group_' + str(num) + '_command', False, pyads.PLCTYPE_BOOL)
+    tag = _plc_cfg["control_var_prefix"] + _plc_cfg["light_group_command_template"].format(num=num)
+    plc_out.write_by_name(tag, False, pyads.PLCTYPE_BOOL)
     print("starting Light group " + str(num))
 
 def stopLightGroup(num):
-    plc_out.write_by_name('GVL.light_group_' + str(num) + '_command', True, pyads.PLCTYPE_BOOL)
+    tag = _plc_cfg["control_var_prefix"] + _plc_cfg["light_group_command_template"].format(num=num)
+    plc_out.write_by_name(tag, True, pyads.PLCTYPE_BOOL)
     print("stopping Light Group " + str(num))
 
 # def toggle_fan(x):
